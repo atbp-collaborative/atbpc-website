@@ -108,6 +108,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                       name={`contact-${idx}`}
                       type="text"
                       label="Contact Number"
+                      required
                       value={contactObj.number}
                       placeholder="e.g. Viber & Whatsapp Ready"
                       onChange={(_, val) => handleUpdate(idx, { number: val })}

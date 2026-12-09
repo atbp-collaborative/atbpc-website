@@ -81,7 +81,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
   }, [isOpen, onClose]);
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const isEmailValid = emailRegex.test(email.trim());
+  const isEmailValid = !email.trim() || emailRegex.test(email.trim());
   const isApplicantAddressValid = isAddressComplete(applicantAddress);
   const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isAddressComplete(address);
 
@@ -180,7 +180,6 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onChange={(_, val) => setEmail(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
-                required
               />
               
               <div className="space-y-4 pt-2">
@@ -196,7 +195,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
 
                 {sameAsApplicant && !isApplicantAddressValid && (
                   <p className="text-micro text-amber-500 font-medium">
-                    Please complete all address fields on the main form first, or uncheck this option to enter an address below.
+                    Please complete the required address fields on the main form first, or uncheck this option to enter an address below.
                   </p>
                 )}
 
@@ -208,6 +207,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                     isDarkMode={isDarkMode}
                     theme="neutral"
                     columns={1}
+                    required
                   />
                 )}
               </div>

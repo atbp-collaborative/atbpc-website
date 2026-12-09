@@ -121,6 +121,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                   <SelectField
                     name={`type-${idx}`}
                     label="Address Type"
+                    required
                     value={address.type}
                     options={ADDRESS_TYPES}
                     placeholder="[ Select Address Type ]"
@@ -136,6 +137,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                     onChange={(_, val) => handleUpdate(idx, val)}
                     isDarkMode={isDarkMode}
                     theme="neutral"
+                    required
                   />
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -151,7 +153,6 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                     <TextField
                       name={`mapLink-${idx}`}
                       label="Map Link"
-                      badge="!"
                       value={address.mapLink}
                       placeholder="Paste Here Link to Map"
                       onChange={(_, val) => handleUpdate(idx, { mapLink: val })}

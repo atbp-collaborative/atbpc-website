@@ -5,12 +5,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { FileUploadField } from '@/components/forms/form-fields/FileUploadField';
-import { CareerFormData, getDocumentFieldsForStructure } from '@/lib/forms/career.schema';
+import { CareerFormData, CareerFormType, getDocumentFieldsForStructure } from '@/lib/forms/career.schema';
 
 interface DocumentsModalProps {
   isOpen: boolean;
   onClose: () => void;
   formData: CareerFormData;
+  formType: CareerFormType;
   onChange: (name: string, value: any) => void;
   isDarkMode: boolean;
 }
@@ -19,6 +20,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
   isOpen,
   onClose,
   formData,
+  formType,
   onChange,
   isDarkMode,
 }) => {
@@ -36,7 +38,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  const documentFields = getDocumentFieldsForStructure(formData.structure);
+  const documentFields = getDocumentFieldsForStructure(formData.structure, formType);
 
   return (
     <AnimatePresence>
@@ -65,7 +67,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
               <div className="flex items-center gap-3">
                 <div>
                   <h2 className="text-h2 font-sans font-bold tracking-tight lowercase">Documents</h2>
-                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">Provide required credentials for your role</p>
+                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">* marks documents required for your role</p>
                 </div>
               </div>
               <button onClick={onClose} className={`p-2 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/10 text-bright-gray/80 hover:text-white' : 'hover:bg-vintage-charcoal/10 text-vintage-charcoal/80 hover:text-vintage-charcoal'}`}>
@@ -84,7 +86,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                       <FileUploadField
                         name={field.name}
                         label={field.label}
-                        badge={field.required ? "!" : undefined}
+                        required={field.required}
                         value={(formData as any)[field.name]}
                         onChange={onChange}
                         isDarkMode={isDarkMode}

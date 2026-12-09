@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { usePersistentForm } from '@/hooks/usePersistentForm';
 import { defaultProposalFormData, ProposalFormData } from '@/lib/forms/proposal.schema';
-import { submitProposal } from '@/services/api.service';
+import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { Step1Contact } from './Step1Contact';
 import { Step2Services } from './Step2Services';
 import { Step3Property } from './Step3Property';
@@ -38,12 +38,12 @@ export const ProposalFormRoot: React.FC = () => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      await submitProposal(formData);
+      saveIntakeRecord('proposal', formData as Record<string, unknown>);
       setSubmitSuccess(true);
-      toast.success('Proposal submitted successfully!');
+      toast.success('Proposal saved to this browser.');
       clearForm();
     } catch (err) {
-      const errorMsg = 'Failed to submit proposal. Please try again later.';
+      const errorMsg = 'Could not save this proposal in this browser.';
       setSubmitError(errorMsg);
       toast.error(errorMsg);
     } finally {
@@ -59,7 +59,7 @@ export const ProposalFormRoot: React.FC = () => {
         </div>
         <div>
           <h2 className="font-sans text-h2 font-bold mb-2">Proposal Submitted Successfully</h2>
-          <p className="text-caption opacity-60">We have received your request and will get back to you shortly.</p>
+          <p className="text-caption opacity-60">Prototype: this request is saved only in this browser and can be viewed in the local admin panel.</p>
         </div>
       </div>
     );

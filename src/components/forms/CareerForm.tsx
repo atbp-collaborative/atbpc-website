@@ -9,9 +9,8 @@ import { careerPrivacyModalData } from '@/lib/modals/career-privacy';
 import { getCareerPrivacyFromSupabase } from '@/services/supabase/settings.service';
 import { ModalData } from '@/lib/modals/types';
 import { FormFieldRenderer, getFieldThemeStyles } from '@/components/forms/form-fields';
-import { CAREER_FORM_FIELDS, CAREER_FORM_INITIAL_DATA, CAREER_FORM_REQUIRED_FIELDS, CareerFormData, CareerFormType, STRUCTURE_DESCRIPTIONS, getRequiredDocumentFields, getDocumentFieldsForStructure, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
-import { submitCareerApplication } from '@/services/api.service';
-import { Button } from '@/components/primitives/buttons/Button';
+import { CAREER_FORM_FIELDS, CAREER_FORM_INITIAL_DATA, CareerFormData, CareerFormType, STRUCTURE_DESCRIPTIONS, getRequiredCareerFields, getRequiredDocumentFields, getDocumentFieldsForStructure, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
+import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { EmergencyContactModal } from '@/components/modals/EmergencyContactModal';
@@ -32,6 +31,13 @@ export interface CareerFormProps {
 export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', formType = 'internship' }) => {
   const { isDarkMode } = useTheme();
   const fields = CAREER_FORM_FIELDS[formType];
+  const formId = `career-application-${formType}`;
+  const requiredFields = getRequiredCareerFields(formType);
+  const displayField = (field: typeof fields.leftColumnTop[number]) => ({
+    ...field,
+    badge: undefined,
+    required: field.type === 'address' || requiredFields.includes(field.name as keyof CareerFormData),
+  });
 
   const [formData, setFormData] = useState<CareerFormData>({
     ...CAREER_FORM_INITIAL_DATA,
@@ -222,7 +228,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
   const isDocumentsComplete = () => {
     const structure = formData.structure;
     if (!structure) return false;
-    const requiredList = getRequiredDocumentFields(structure);
+    const requiredList = getRequiredDocumentFields(structure, formType);
     if (requiredList.length === 0) return false;
     return requiredList.every((fieldName) => Boolean((formData as any)[fieldName]));
   };
@@ -233,16 +239,8 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
   const isApplicantAddressValid = isAddressComplete(formData.applicantAddress);
 
   const isFormValid =
-    Boolean(formData.department) &&
-    Boolean(formData.structure) &&
-    Boolean(formData.firstName?.trim()) &&
-    Boolean(formData.pseudonym?.trim()) &&
-    Boolean(formData.lastName?.trim()) &&
-    Boolean(formData.pronoun?.trim()) &&
-    Boolean(formData.contactNumber?.trim()) &&
+    requiredFields.every((field) => Boolean(String(formData[field] ?? '').trim())) &&
     isEmailValid &&
-    Boolean(formData.portfolioLink?.trim()) &&
-    Boolean(formData.coverVideoLink?.trim()) &&
     isApplicantAddressValid &&
     isEmergencyValid &&
     isDocumentsComplete();
@@ -250,12 +248,16 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     try {
-      await submitCareerApplication(formData);
+      saveIntakeRecord('application', { ...formData, formType });
+      setIsSubmitted(true);
+    } catch (error) {
+      console.error('Could not save application locally', error);
+      alert('Could not save this application in this browser. Please try again.');
     } finally {
       setIsSubmitting(false);
-      setIsSubmitted(true);
     }
   };
 
@@ -278,19 +280,18 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
           } ${isTop ? 'text-[1.75vw] lg:text-caption whitespace-nowrap truncate' : 'text-caption'}`}
         >
           <span className={!privacyAcknowledged ? 'animate-text-glow-pulse text-space-sparkle font-semibold' : ''}>
-            Privacy Statement
+            Privacy Statement *
           </span>
         </button>
       </div>
-      <Button type="revolving"
-        htmlType="submit"
+      <button
+        type="submit"
+        form={isTop ? formId : undefined}
         disabled={isSubmitting || !canSubmit}
-        active={!privacyAcknowledged}
-        title={!privacyAcknowledged ? 'Acknowledge the Privacy Statement to continue' : !isFormValid ? 'Fill in all required fields to continue' : undefined}
-        className={`w-full !bg-space-sparkle !text-bright-gray border-none min-w-0 ${isTop ? '!text-[1.75vw] lg:!text-caption whitespace-nowrap truncate' : ''}`}
+        className={`w-full min-w-0 rounded-xl py-2 px-4 bg-space-sparkle text-bright-gray text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isTop ? '!text-[1.75vw] lg:!text-caption whitespace-nowrap truncate' : ''}`}
       >
         {isSubmitting ? 'Submitting...' : 'Submit Application'}
-      </Button>
+      </button>
     </div>
   );
 
@@ -319,7 +320,9 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
         {!isSubmitted ? (
           <motion.form
             key="grow-form"
+            id={formId}
             onSubmit={handleSubmit}
+            noValidate={formType === 'apprenticeship'}
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
@@ -330,7 +333,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
               {leftColumnTop.map((field) => (
                 <FormFieldRenderer
                   key={field.name}
-                  config={field}
+                  config={displayField(field)}
                   value={(formData as any)[field.name]}
                   onChange={handleChange}
                   isDarkMode={isDarkMode}
@@ -350,15 +353,17 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
               <div className={`grid grid-cols-1 ${formData.structure.includes('INT-CHED') || formData.structure.includes('Curriculum-based') ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 pt-1`}>
                 {fields.uploadRow.map((field) => {
                   if (field.name === 'resumeFile') {
-                    const requiredList = getRequiredDocumentFields(formData.structure);
+                    const requiredList = getRequiredDocumentFields(formData.structure, formType);
                     const isRoleSelected = Boolean(formData.structure);
                     
                     let uploadedCount = 0;
+                    let requiredUploadedCount = 0;
                     if (formData.structure) {
-                      const allDocs = getDocumentFieldsForStructure(formData.structure);
+                      const allDocs = getDocumentFieldsForStructure(formData.structure, formType);
                       allDocs.forEach((f) => {
                         if ((formData as any)[f.name]) {
                           uploadedCount++;
+                          if (f.required) requiredUploadedCount++;
                         }
                       });
                     }
@@ -375,8 +380,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                       <React.Fragment key={field.name}>
                         <div className="space-y-1">
                           <label className={`${fieldStyles.label} truncate`}>
-                            Documents
-                            <span className="text-space-sparkle font-normal"> (!)</span>
+                            Documents *
                           </label>
                           <button
                             type="button"
@@ -401,14 +405,14 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                                 {!isRoleSelected
                                   ? 'Select a role first'
                                   : isDocumentsComplete()
-                                    ? 'All Documents Attached'
+                                    ? 'Required Documents Attached'
                                     : uploadedCount > 0
                                       ? `${uploadedCount} Document(s) Added`
                                       : 'Add Documents'}
                               </p>
                               {isRoleSelected && (
                                 <span className="text-micro font-archivo opacity-60 block">
-                                  ({isDocumentsComplete() ? 'Complete' : `${uploadedCount} / ${requiredList.length} files`})
+                                  ({isDocumentsComplete() ? 'Complete' : `${requiredUploadedCount} / ${requiredList.length} required`})
                                 </span>
                               )}
                             </div>
@@ -448,7 +452,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                   return (
                     <FormFieldRenderer
                       key={field.name}
-                      config={field}
+                      config={displayField(field)}
                       value={(formData as any)[field.name]}
                       onChange={handleChange}
                       isDarkMode={isDarkMode}
@@ -471,7 +475,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                         return (
                           <div key={field.name} className={field.wrapperClassName}>
                             <MultiEntryButton
-                              fieldLabel="Emergency Contact"
+                              fieldLabel="Emergency Contact *"
                               label={hasEmergencyData ? "Edit Contact" : "Add Contact"}
                               count={isEmergencyValid ? 1 : 0}
                               showCheck={isEmergencyValid}
@@ -484,7 +488,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                       return (
                         <FormFieldRenderer
                           key={field.name}
-                          config={field}
+                          config={displayField(field)}
                           value={(formData as any)[field.name]}
                           onChange={handleChange}
                           isDarkMode={isDarkMode}
@@ -513,7 +517,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
             <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
             <h2 className="text-h2 font-bold tracking-tight">Application Submitted</h2>
             <p className="text-caption opacity-80 leading-relaxed">
-              Thank you for expressing interest in growing with ATBP Collaborative. Our talent team will carefully review your credentials and contact you directly.
+              Prototype: this application is saved only in this browser and can be viewed in the local admin panel.
             </p>
             <button
               onClick={resetForm}
@@ -569,6 +573,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
         isOpen={showDocumentsModal}
         onClose={() => setShowDocumentsModal(false)}
         formData={formData}
+        formType={formType}
         onChange={handleChange}
         isDarkMode={isDarkMode}
       />

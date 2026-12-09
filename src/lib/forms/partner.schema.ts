@@ -1,4 +1,5 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
+import { isAddressComplete } from '@/lib/forms/career.schema';
 import { z } from 'zod';
 
 export type PartnerFormVariant = 'supplier' | 'builder' | 'consultant';
@@ -15,19 +16,18 @@ export interface PartnerFormFieldSet {
 
 const COMMON_RIGHT_TOP_ROWS: FieldConfig[][] = [
   [
-    { type: 'text', name: 'firstName', label: 'First Name', badge: '!', wrapperClassName: 'sm:col-span-2' },
-    { type: 'text', name: 'pseudonym', label: 'Pseudonym', badge: '!', wrapperClassName: 'sm:col-span-2' },
+    { type: 'text', name: 'firstName', label: 'First Name', required: true, wrapperClassName: 'sm:col-span-2' },
+    { type: 'text', name: 'pseudonym', label: 'Pseudonym', wrapperClassName: 'sm:col-span-2' },
   ],
   [
     { type: 'text', name: 'middleName', label: 'Middle Name', note: "(Mother's Maiden Last Name)", wrapperClassName: 'sm:col-span-2' },
-    { type: 'text', name: 'lastName', label: 'Last Name', badge: '!', wrapperClassName: 'sm:col-span-2' },
+    { type: 'text', name: 'lastName', label: 'Last Name', required: true, wrapperClassName: 'sm:col-span-2' },
   ],
   [
     {
       type: 'select',
       name: 'pronoun',
       label: 'Pronoun',
-      badge: '!',
       placeholder: '[ Select Pronouns ]',
       options: PRONOUN_OPTIONS,
       wrapperClassName: 'sm:col-span-2',
@@ -60,7 +60,7 @@ export const getPartnerFormFields = (
   options: PartnerFormOptions = {}
 ): PartnerFormFieldSet => {
   const leftColumnTop: FieldConfig[] = [
-    { type: 'text', name: 'companyName', label: 'Company Name / Registered Name', badge: '!' },
+    { type: 'text', name: 'companyName', label: 'Company Name / Registered Name', required: true },
   ];
 
   if (variant === 'supplier') {
@@ -69,7 +69,7 @@ export const getPartnerFormFields = (
         type: 'select',
         name: 'category',
         label: 'Product Category',
-        badge: '!',
+        required: true,
         placeholder: '[ Select Product Category ]',
         options: options.categories,
       });
@@ -79,7 +79,7 @@ export const getPartnerFormFields = (
       type: 'textarea',
       name: 'message',
       label: 'Message of Intent',
-      badge: '!',
+      required: true,
       placeholder: 'Please limit your message to a 200-word count. Be brief about your intent (kindly make the composition friendly but professional)',
       grow: true,
     });
@@ -96,7 +96,7 @@ export const getPartnerFormFields = (
       type: 'select',
       name: 'specialty',
       label: 'Specialty',
-      badge: '!',
+      required: true,
       placeholder: '[ Select Specialty ]',
       options: options.specialties,
       // @ts-ignore
@@ -108,7 +108,7 @@ export const getPartnerFormFields = (
     type: 'textarea',
     name: 'message',
     label: 'Message of Intent',
-    badge: '!',
+    required: true,
     placeholder: 'Please limit your message to a 200-word count. Be brief about your intent (kindly make the composition friendly but professional)',
     grow: true,
   });
@@ -166,16 +166,17 @@ export const PARTNER_FORM_INITIAL_DATA = {
 export type PartnerFormData = typeof PARTNER_FORM_INITIAL_DATA;
 
 export const partnerSchema = z.object({
+  variant: z.enum(['supplier', 'builder', 'consultant']),
   companyName: z.string().min(1, "Company Name is required"),
   category: z.string().optional(),
   message: z.string().min(1, "Message of Intent is required"),
   specialty: z.string().optional(),
   licenseLink: z.string().optional(),
   firstName: z.string().min(1, "First Name is required"),
-  pseudonym: z.string().min(1, "Pseudonym is required"),
+  pseudonym: z.string().optional(),
   middleName: z.string().optional(),
   lastName: z.string().min(1, "Last Name is required"),
-  pronoun: z.string().min(1, "Pronoun is required"),
+  pronoun: z.string().optional(),
   titles: z.string().optional(),
   addresses: z.array(z.any()).min(1, "At least one address is required"),
   contacts: z.array(z.any()).min(1, "At least one contact is required"),
@@ -191,28 +192,26 @@ export const partnerSchema = z.object({
   philgepsRegistration: z.any().optional(),
   prcLicense: z.any().optional(),
   ptrLicense: z.any().optional(),
+}).superRefine((data, context) => {
+  if (!isPartnerFormDataValid(data, data.variant)) {
+    context.addIssue({ code: 'custom', message: 'Complete the required partner application fields' });
+  }
 });
 
 export function isPartnerAddressValid(address?: PartnerAddress | null): boolean {
   if (!address) return false;
-  return Boolean(
-    address.type?.trim() &&
-    address.regionCode?.trim() &&
-    address.cityCode?.trim() &&
-    address.barangayCode?.trim() &&
-    address.mapLink?.trim()
-  );
+  return Boolean(address.type?.trim() && isAddressComplete(address));
 }
 
 export function isPartnerEmailValid(item?: PartnerEmail | null): boolean {
   if (!item) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return Boolean(item.email?.trim() && emailRegex.test(item.email.trim()) && item.description?.trim());
+  return Boolean(item.email?.trim() && emailRegex.test(item.email.trim()));
 }
 
 export function isPartnerContactValid(item?: PartnerContact | null): boolean {
   if (!item) return false;
-  return Boolean(item.number?.trim() && item.description?.trim());
+  return Boolean(item.number?.trim());
 }
 
 export function isPartnerDocumentsValid(
@@ -226,18 +225,25 @@ export function isPartnerDocumentsValid(
   },
   variant: PartnerFormVariant
 ): boolean {
-  if (variant === 'consultant') {
-    return Boolean(
-      docs.birRegistration &&
-      docs.dtiRegistration &&
-      docs.prcLicense &&
-      docs.ptrLicense
-    );
-  }
+  return variant !== 'consultant' || Boolean(docs.prcLicense || docs.ptrLicense);
+}
+
+type PartnerValidationData = Pick<PartnerFormData, 'companyName' | 'firstName' | 'lastName' | 'message' | 'addresses' | 'emails' | 'contacts'> & Partial<PartnerFormData>;
+
+export function isPartnerFormDataValid(data: PartnerValidationData, variant: PartnerFormVariant): boolean {
+  const hasText = (value?: string) => Boolean(value?.trim());
   return Boolean(
-    docs.secRegistration &&
-    docs.birRegistration &&
-    docs.dtiRegistration
+    hasText(data.companyName) &&
+    hasText(data.firstName) &&
+    hasText(data.lastName) &&
+    hasText(data.message) &&
+    data.addresses.length > 0 && data.addresses.every(isPartnerAddressValid) &&
+    data.emails.length > 0 && data.emails.every(isPartnerEmailValid) &&
+    data.contacts.length > 0 && data.contacts.every(isPartnerContactValid) &&
+    isPartnerDocumentsValid(data, variant) &&
+    (variant !== 'supplier' || (hasText(data.category) && Boolean(data.catalog))) &&
+    (variant !== 'builder' || (hasText(data.specialty) && hasText(data.licenseLink))) &&
+    (variant !== 'consultant' || hasText(data.specialty))
   );
 }
 

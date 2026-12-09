@@ -19,6 +19,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   name,
   label,
   badge,
+  required,
   accept = '.pdf',
   dropHint = 'Click / Drag to Upload',
   typeHint,
@@ -32,7 +33,12 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const isValidType = (file: File) => (accept.includes('pdf') ? file.type === 'application/pdf' : true);
+  const isValidType = (file: File) => accept.split(',').some((part) => {
+    const allowed = part.trim().toLowerCase();
+    if (allowed.startsWith('.')) return file.name.toLowerCase().endsWith(allowed);
+    if (allowed.endsWith('/*')) return file.type.toLowerCase().startsWith(allowed.slice(0, -1));
+    return file.type.toLowerCase() === allowed;
+  });
 
   const acceptFile = (file: File) => {
     if (!isValidType(file)) {
@@ -49,6 +55,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
     <div className={`flex flex-col justify-end h-full ${isCompact ? 'space-y-0.5' : 'space-y-1'}`}>
       <label className={`${styles.label} truncate`}>
         {label}
+        {required && ' *'}
         {badge && <span className="text-space-sparkle font-normal"> ({badge})</span>}
       </label>
       <input

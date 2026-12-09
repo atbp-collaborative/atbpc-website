@@ -17,6 +17,9 @@ import {
   X,
   ShieldCheck,
   ShieldAlert,
+  ClipboardList,
+  BriefcaseBusiness,
+  Handshake,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTheme } from '@/context/ThemeContext';
@@ -66,6 +69,21 @@ const NAV_ITEMS = [
     href: '/admin/general-info',
     icon: FileText,
     subtitle: 'legal, privacy, contacts',
+  },
+  {
+    name: 'Proposal Requests',
+    href: '/admin/proposal-requests',
+    icon: ClipboardList,
+  },
+  {
+    name: 'Applications',
+    href: '/admin/applications',
+    icon: BriefcaseBusiness,
+  },
+  {
+    name: 'Partner Applications',
+    href: '/admin/partner-applications',
+    icon: Handshake,
   },
   {
     name: 'Super Admin Panel',

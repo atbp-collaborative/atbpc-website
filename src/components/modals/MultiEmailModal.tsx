@@ -108,6 +108,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
                       name={`email-${idx}`}
                       type="email"
                       label="Email Address"
+                      required
                       value={emailObj.email}
                       placeholder="e.g. name@domain.com"
                       onChange={(_, val) => handleUpdate(idx, { email: val })}

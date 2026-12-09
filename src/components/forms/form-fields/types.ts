@@ -85,7 +85,7 @@ export interface PhAddress {
   cityName: string;
   barangayCode: string;
   barangayName: string;
-  /** Unit / Lot / Block / Subdivision — the only optional part of the address. */
+  /** Unit / Lot / Block / Subdivision; administrative levels vary by country. */
   addressLine: string;
 }
 

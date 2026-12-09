@@ -45,6 +45,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           value={value || ""}
           onChange={(e) => onChange(name, e.target.value)}
           disabled={disabled}
+          required={required}
           className={`${selectClass} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
         >
           <option value="" disabled hidden>{placeholder}</option>

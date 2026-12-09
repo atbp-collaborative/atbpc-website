@@ -24,8 +24,10 @@ import {
   isPartnerContactValid,
   isPartnerDocumentsValid,
   isPartnerSocialValid,
+  isPartnerFormDataValid,
 } from '@/lib/forms/partner.schema';
 import { useFormViewport } from '@/hooks/useFormViewport';
+import { saveIntakeRecord } from '@/lib/admin/intake-local';
 
 export interface PartnerApplicationFormProps {
   variant: PartnerFormVariant;
@@ -53,6 +55,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   conditionsContent,
 }) => {
   const { isDarkMode } = useTheme();
+  const formId = `partner-application-${variant}`;
 
   const [formData, setFormData] = useState<PartnerFormData>(PARTNER_FORM_INITIAL_DATA);
 
@@ -110,35 +113,31 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   const validContactsCount = formData.contacts.filter(isPartnerContactValid).length;
   const areContactsValid = formData.contacts.length > 0 && formData.contacts.every(isPartnerContactValid);
 
-  const isDocumentsAccomplished = isPartnerDocumentsValid(formData, variant);
+  const isDocumentsAccomplished = variant === 'consultant'
+    ? isPartnerDocumentsValid(formData, variant)
+    : Boolean(
+        formData.secRegistration || formData.birRegistration || formData.dtiRegistration ||
+        formData.philgepsRegistration || formData.prcLicense || formData.ptrLicense
+      );
   const isSocialAccomplished = isPartnerSocialValid(formData);
 
-  const isFormValid = Boolean(
-    formData.companyName?.trim() &&
-    formData.firstName?.trim() &&
-    formData.pseudonym?.trim() &&
-    formData.lastName?.trim() &&
-    formData.pronoun?.trim() &&
-    formData.message?.trim() &&
-    areAddressesValid &&
-    areEmailsValid &&
-    areContactsValid &&
-    isDocumentsAccomplished &&
-    isSocialAccomplished &&
-    (variant !== 'supplier' || (formData.category?.trim() && formData.catalog)) &&
-    (variant !== 'builder' || (formData.specialty?.trim() && formData.licenseLink?.trim())) &&
-    (variant !== 'consultant' || formData.specialty?.trim())
-  );
+  const isFormValid = isPartnerFormDataValid(formData, variant);
 
   const canSubmit = isFormValid && conditionsAcknowledged;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      saveIntakeRecord('partnership', { ...formData, variant });
       setIsSubmitted(true);
-    }, 1200);
+    } catch (error) {
+      console.error('Could not save partner application locally', error);
+      alert('Could not save this application in this browser. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const resetForm = () => {
@@ -163,16 +162,16 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
           } ${isTop ? 'text-[1.75vw] lg:text-caption whitespace-nowrap truncate' : 'text-caption'}`}
         >
           <span className={!conditionsAcknowledged ? 'animate-text-glow-pulse text-space-sparkle font-semibold' : ''}>
-            General Conditions
+            General Conditions *
           </span>
         </button>
       </div>
       <div className="relative min-w-0">
         <button
           type="submit"
+          form={isTop ? formId : undefined}
           disabled={isSubmitting || !canSubmit}
-          title={!conditionsAcknowledged ? 'Acknowledge the General Conditions to continue' : !isFormValid ? 'Fill in all required fields to continue' : undefined}
-          className={`relative z-10 w-full py-2 px-4 rounded-xl border font-medium transition-all hover:opacity-80 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50 ${inputBorderClass} !bg-space-sparkle !text-bright-gray border-none ${isTop ? 'text-[1.75vw] lg:text-caption whitespace-nowrap truncate' : 'text-caption'}`}
+          className={`w-full min-w-0 rounded-xl py-2 px-4 bg-space-sparkle text-bright-gray text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isTop ? '!text-[1.75vw] lg:!text-caption whitespace-nowrap truncate' : ''}`}
         >
           {isSubmitting ? 'Submitting...' : 'Submit Application'}
         </button>
@@ -206,7 +205,9 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
         {!isSubmitted ? (
           <motion.form
             key="application-form"
+            id={formId}
             onSubmit={handleSubmit}
+            noValidate
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
@@ -269,7 +270,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                 <div className="flex flex-col gap-2.5 justify-between flex-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <MultiEntryButton 
-                      fieldLabel="Address"
+                      fieldLabel="Address *"
                       label="Add Address/es" 
                       count={validAddressesCount}
                       showCheck={areAddressesValid}
@@ -277,7 +278,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       isDarkMode={isDarkMode} 
                     />
                     <MultiEntryButton 
-                      fieldLabel="Email"
+                      fieldLabel="Email *"
                       label="Add Email/s" 
                       count={validEmailsCount}
                       showCheck={areEmailsValid}
@@ -291,7 +292,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton 
-                            fieldLabel="Contact Numbers"
+                            fieldLabel="Contact Numbers *"
                             label="Add Contact Number/s" 
                             count={validContactsCount}
                             showCheck={areContactsValid}
@@ -301,7 +302,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         </div>
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton
-                            fieldLabel="Documents"
+                            fieldLabel={variant === 'consultant' ? 'Documents *' : 'Documents'}
                             label={documentsButtonLabel}
                             count={0}
                             showCheck={isDocumentsAccomplished}
@@ -314,7 +315,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         {variant === 'builder' ? (
                           <>
                             <FormFieldRenderer
-                              config={{ type: 'text', name: 'licenseLink', label: 'PCAB License', badge: '!' }}
+                              config={{ type: 'text', name: 'licenseLink', label: 'PCAB License', required: true }}
                               value={formData.licenseLink}
                               onChange={handleFieldChange}
                               isDarkMode={isDarkMode}
@@ -347,7 +348,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton 
-                            fieldLabel="Contact Numbers"
+                            fieldLabel="Contact Numbers *"
                             label="Add Contact Number/s" 
                             count={validContactsCount}
                             showCheck={areContactsValid}
@@ -368,7 +369,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <FormFieldRenderer
-                          config={{ type: 'file', name: 'catalog', label: 'Catalog', badge: '!', typeHint: '(PDF Only)', variant: 'compact' }}
+                          config={{ type: 'file', name: 'catalog', label: 'Catalog', required: true, typeHint: '(PDF Only)', variant: 'compact' }}
                           value={formData.catalog}
                           onChange={handleFieldChange}
                           isDarkMode={isDarkMode}
@@ -401,9 +402,9 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             className={`my-auto p-8 rounded-2xl border text-center space-y-4 max-w-md mx-auto ${inputBorderClass}`}
           >
             <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
-            <h2 className="text-h2 font-bold tracking-tight">{successTitle}</h2>
+            <h2 className="text-h2 font-bold tracking-tight">Saved in this browser</h2>
             <p className="text-caption opacity-80 leading-relaxed">
-              {successMessage}
+              Prototype: this application is saved only in this browser and can be viewed in the local admin panel.
             </p>
             <button
               onClick={resetForm}
