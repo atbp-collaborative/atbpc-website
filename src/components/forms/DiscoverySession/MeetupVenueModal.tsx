@@ -1,7 +1,7 @@
 import React from 'react';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { FormFieldRenderer } from '@/components/forms/form-fields';
-import { DiscoverySessionFormData } from '@/lib/forms/discovery.schema';
+import { DiscoverySessionFormData, isVenueDetailsValid } from '@/lib/forms/discovery.schema';
 
 interface Props {
   isOpen: boolean;
@@ -20,6 +20,7 @@ export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode,
       title="Venue Details"
       subtitle="Meet-up Location"
       closeLabel="Done"
+      isCloseDisabled={!isVenueDetailsValid(formData)}
     >
       <div className="flex flex-col gap-4 text-left">
         <FormFieldRenderer

@@ -121,16 +121,18 @@ export function isProjectDetailsValid(data: DiscoverySessionFormData): boolean {
 
   const addr = data.address;
   if (!addr) return false;
-  const hasRegion = Boolean(addr.regionCode?.trim() || addr.regionName?.trim());
   const hasCity = Boolean(addr.cityCode?.trim() || addr.cityName?.trim());
-  const hasBarangay = Boolean(addr.barangayCode?.trim() || addr.barangayName?.trim());
-  return hasRegion && hasCity && hasBarangay;
+  if (!hasCity) return false;
+  if (addr.country && addr.country !== 'Philippines') return true;
+  const hasRegion = Boolean(addr.regionCode?.trim() || addr.regionName?.trim());
+  const hasProvince = Boolean(addr.provinceCode?.trim() || addr.provinceName?.trim());
+  return hasRegion && hasProvince;
 }
 
 export function isVenueDetailsValid(data: DiscoverySessionFormData): boolean {
   if (!data) return false;
   const ven = typeof data.venue === 'string' ? data.venue.trim() : '';
-  const loc = typeof data.location === 'string' ? data.location.trim() : (typeof data.location === 'object' && data.location ? 'valid' : '');
+  const loc = typeof data.location === 'string' ? data.location.trim() : '';
   return Boolean(ven && loc);
 }
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { FormFieldRenderer } from '@/components/forms/form-fields';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
-import { DiscoverySessionFormData } from '@/lib/forms/discovery.schema';
+import { DiscoverySessionFormData, isProjectDetailsValid } from '@/lib/forms/discovery.schema';
 import { CATEGORY_OPTIONS, TYPOLOGY_MAPPING, PROJECT_TYPE_OPTIONS } from '@/lib/forms/proposal.schema';
 
 interface Props {
@@ -29,6 +29,7 @@ export const ProjectDetailsModal: React.FC<Props> = ({ isOpen, onClose, isDarkMo
       title="Project Details"
       subtitle="Project Classification & Site Address"
       closeLabel="Done"
+      isCloseDisabled={!isProjectDetailsValid(formData)}
     >
       <div className="flex flex-col gap-6 text-left">
         <div>

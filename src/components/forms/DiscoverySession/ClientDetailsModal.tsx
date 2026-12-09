@@ -1,7 +1,7 @@
 import React from 'react';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { FormFieldRenderer } from '@/components/forms/form-fields';
-import { DISCOVERY_LEFT_FIELDS, DiscoverySessionFormData } from '@/lib/forms/discovery.schema';
+import { DISCOVERY_LEFT_FIELDS, DiscoverySessionFormData, isClientDetailsValid } from '@/lib/forms/discovery.schema';
 
 interface Props {
   isOpen: boolean;
@@ -20,6 +20,7 @@ export const ClientDetailsModal: React.FC<Props> = ({ isOpen, onClose, isDarkMod
       title="Client Details"
       subtitle="Personal Information & Address"
       closeLabel="Done"
+      isCloseDisabled={!isClientDetailsValid(formData)}
     >
       <div className="flex flex-col gap-4 text-left">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

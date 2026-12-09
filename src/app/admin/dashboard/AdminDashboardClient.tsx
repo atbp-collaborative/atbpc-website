@@ -20,6 +20,7 @@ import {
   Clock,
   ExternalLink,
   ShieldCheck,
+  CalendarDays,
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Button } from '@/components/primitives/buttons/Button';
@@ -28,6 +29,7 @@ import { useAdminProjects } from '@/hooks/admin/useAdminProjects';
 import { useAdminRoles } from '@/hooks/admin/useAdminRoles';
 import { useAdminGeneralInfo, AdminGeneralInfoInitialData } from '@/hooks/admin/useAdminGeneralInfo';
 import { useTheme } from '@/context/ThemeContext';
+import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { Member, Project, Role } from '@/types';
 
 interface AdminDashboardClientProps {
@@ -44,6 +46,7 @@ export function AdminDashboardClient({
   initialGeneralInfo,
 }: AdminDashboardClientProps) {
   const { isDarkMode } = useTheme();
+  const { user } = useAdminAuth();
   const { members } = useAdminPeople(initialMembers);
   const { projects } = useAdminProjects(initialProjects);
   const { roles } = useAdminRoles(initialRoles ? { roles: initialRoles } : undefined);
@@ -97,6 +100,11 @@ export function AdminDashboardClient({
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
+            {user?.role !== 'editor' && <Link href="/admin/calendar">
+              <Button type="filled" className="!py-2 !px-4 text-mini">
+                <CalendarDays size={14} className="mr-1 inline" /> Calendar preview
+              </Button>
+            </Link>}
             <Link href="/admin/people">
               <Button type="filled" className="!py-2 !px-4 text-mini">
                 <Plus size={14} className="mr-1 inline" /> Manage People

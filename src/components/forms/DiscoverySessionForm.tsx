@@ -1,35 +1,28 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, Map } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useTheme } from '@/context/ThemeContext';
-import { FormFieldRenderer, getFieldThemeStyles } from '@/components/forms/form-fields';
+import { FormFieldRenderer } from '@/components/forms/form-fields';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
-import { useFormViewport } from '@/hooks/useFormViewport';
 import { 
   DiscoverySessionFormData, 
   INITIAL_DISCOVERY_DATA, 
   isClientDetailsValid,
   isProjectDetailsValid,
   isVenueDetailsValid,
-  isDiscoveryFormComplete
 } from '@/lib/forms/discovery.schema';
 import { EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
-import { submitDiscoverySession } from '@/services/api.service';
 
 import { ClientDetailsModal } from './DiscoverySession/ClientDetailsModal';
 import { ProjectDetailsModal } from './DiscoverySession/ProjectDetailsModal';
 import { MeetupVenueModal } from './DiscoverySession/MeetupVenueModal';
-import { CalComEmbed } from './DiscoverySession/CalComEmbed';
+import { CalendarPreview } from './DiscoverySession/CalendarPreview';
 
 export const DiscoverySessionForm: React.FC = () => {
   const { isDarkMode } = useTheme();
-  const isHeightConstrained = useFormViewport(680);
 
   const [formData, setFormData] = useState<DiscoverySessionFormData>(INITIAL_DISCOVERY_DATA);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
   // Modals state
@@ -74,46 +67,10 @@ export const DiscoverySessionForm: React.FC = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleBookingSuccess = async (calData: any) => {
-    if (isSubmitting) return; // Prevent concurrent submissions
-    setIsSubmitting(true);
-    try {
-      // Merge cal.com date into our formData
-      const submissionData = {
-        ...formData,
-        date: calData.data?.date || '',
-        startTime: calData.data?.startTime || '',
-        endTime: calData.data?.endTime || '',
-        calBookingId: calData.data?.uid
-      };
-      
-      await submitDiscoverySession(submissionData);
-      setIsSubmitted(true);
-      localStorage.removeItem('discovery-session-form');
-    } catch (err) {
-      console.error(err);
-      setIsSubmitted(true);
-      localStorage.removeItem('discovery-session-form');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const resetForm = () => {
-    setFormData(INITIAL_DISCOVERY_DATA);
-    setIsSubmitted(false);
-    localStorage.removeItem('discovery-session-form');
-  };
-
-  const fieldStyles = getFieldThemeStyles('neutral', isDarkMode);
-  const inputBorderClass = fieldStyles.borderColor;
-
   // Real-time section validation & dirty change tracking
   const clientValid = isClientDetailsValid(formData);
   const projectValid = isProjectDetailsValid(formData);
   const venueValid = isVenueDetailsValid(formData);
-  const isFormReady = isDiscoveryFormComplete(formData);
-
   if (!isLoaded) return null; // Avoid hydration mismatch
 
   return (
@@ -130,13 +87,9 @@ export const DiscoverySessionForm: React.FC = () => {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        {!isSubmitted ? (
           <motion.div
-            key="discovery-form"
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
             className="w-full flex-1 flex flex-col lg:flex-row gap-6 lg:gap-8 min-h-0 overflow-y-auto lg:overflow-hidden px-4 sm:px-8 pb-2"
           >
             {/* LEFT COLUMN - Form & Modals */}
@@ -165,7 +118,7 @@ export const DiscoverySessionForm: React.FC = () => {
                   <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px] animate-in fade-in slide-in-from-top-2 duration-300">
                     <span className="font-bold mb-1">Reminders:</span>
                     <ul className="list-disc pl-4 space-y-0.5">
-                      <li>Online discovery sessions are conducted strictly via Microsoft Teams. A meeting link will be sent to your email.</li>
+                      <li>Online discovery sessions will use Microsoft Teams once calendar connection is live.</li>
                       <li>Reminder: 30 minutes maximum only.</li>
                     </ul>
                   </div>
@@ -214,56 +167,11 @@ export const DiscoverySessionForm: React.FC = () => {
               </div>
             </div>
 
-            {/* RIGHT COLUMN - Cal.com Embed */}
+            {/* Native booking calendar in demo mode until Microsoft 365 is connected. */}
             <div className="w-full lg:w-2/3 flex flex-col lg:h-full overflow-y-auto no-scrollbar pl-0 lg:pl-4 border-t lg:border-t-0 border-space-sparkle/10 pt-6 lg:pt-0 min-h-[700px] lg:min-h-0">
-              {!isFormReady ? (
-                <div className="flex flex-col items-center justify-center h-full opacity-50 min-h-[400px]">
-                  <Map size={48} className="mb-4 text-space-sparkle opacity-50" />
-                  <p className="text-body text-center max-w-sm">Please complete all required fields (Client Details, Project Details, Venue) to load the booking calendar.</p>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-2">
-                    <label className="text-caption font-semibold block opacity-90 w-full mb-0.5 text-vintage-charcoal dark:text-bright-gray">Date & Time</label>
-                    <p className="text-micro font-medium opacity-60">Powered by Cal.com</p>
-                  </div>
-                  <div className="relative min-h-[700px] h-fit mb-4 w-full">
-                    {isSubmitting && (
-                      <div className="absolute inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-12 w-12 border-4 border-space-sparkle border-t-transparent"></div>
-                      </div>
-                    )}
-                    <CalComEmbed 
-                      formData={formData} 
-                      onBookingSuccess={handleBookingSuccess} 
-                    />
-                  </div>
-                </>
-              )}
+              <CalendarPreview formData={formData} />
             </div>
           </motion.div>
-        ) : (
-          <motion.div
-            key="success-card"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            className={`my-auto p-8 rounded-2xl border text-center space-y-4 max-w-md mx-auto ${inputBorderClass}`}
-          >
-            <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
-            <h2 className="text-h2 font-bold tracking-tight">Session Scheduled!</h2>
-            <p className="text-caption opacity-80 leading-relaxed">
-              Thank you for scheduling a discovery session. We've sent a calendar invitation and meeting details to your email address.
-            </p>
-            <button
-              onClick={resetForm}
-              className={`py-2 px-6 rounded-xl border text-caption font-semibold cursor-pointer transition-colors ${inputBorderClass} ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}
-            >
-              Book Another Session
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <ClientDetailsModal 
         isOpen={isClientModalOpen}
