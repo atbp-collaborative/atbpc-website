@@ -105,6 +105,11 @@ export function AdminDashboardClient({
                 <CalendarDays size={14} className="mr-1 inline" /> Calendar preview
               </Button>
             </Link>}
+            {user?.role === 'superadmin' && <Link href="/admin/microsoft">
+              <Button type="filled" className="!py-2 !px-4 text-mini">
+                Microsoft 365 test
+              </Button>
+            </Link>}
             <Link href="/admin/people">
               <Button type="filled" className="!py-2 !px-4 text-mini">
                 <Plus size={14} className="mr-1 inline" /> Manage People
