@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePersistentForm } from '@/hooks/usePersistentForm';
-import { defaultProposalFormData, ProposalFormData } from '@/lib/forms/proposal.schema';
+import { defaultProposalFormData, ProposalFormData, proposalSchema } from '@/lib/forms/proposal.schema';
 import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { Step1Contact } from './Step1Contact';
 import { Step2Services } from './Step2Services';
@@ -35,8 +35,13 @@ export const ProposalFormRoot: React.FC = () => {
   const handlePrev = () => setCurrentStep(prev => Math.max(prev - 1, 1));
 
   const handleSubmit = async () => {
-    setIsSubmitting(true);
     setSubmitError(null);
+    const result = proposalSchema.safeParse(formData);
+    if (!result.success) {
+      setSubmitError(result.error.issues[0]?.message || 'Please complete the required fields.');
+      return;
+    }
+    setIsSubmitting(true);
     try {
       saveIntakeRecord('proposal', formData as Record<string, unknown>);
       setSubmitSuccess(true);

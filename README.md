@@ -19,6 +19,21 @@
    npm run dev
    ```
 
+## Automated form tests
+
+Install dependencies with `npm install`, then install the test browser once with `npx playwright install chromium`.
+
+| Command | What it checks |
+| --- | --- |
+| `npm run test:forms` | 31 validation scenarios across proposal, partner, career, and discovery forms. |
+| `npm run test:forms:browser` | Public form rendering, blocked incomplete submissions, proposal draft persistence, and rejected/accepted local proposal submissions on desktop and mobile Chromium. Starts a local server on port 3100. |
+| `npm run test:forms:all` | Both suites in one command. |
+| `npm run test:forms:browser:ui` | Interactive Playwright runner for repeating or debugging browser scenarios. |
+
+Browser tests use a fresh browser context for each scenario. The successful proposal case creates an intake record only in that isolated browser's local storage. The tests do not create calendar bookings or send requests to the form APIs. Test code lives in `tests/forms` and `tests/browser`; add a row or test case there for each new scenario. Failed browser runs retain traces and screenshots in `test-results/` (ignored by Git).
+
+To test an already-running site, set `FORMS_TEST_BASE_URL` to its base URL before running the browser suite. Only use a trusted test environment because these tests navigate to the configured site.
+
 ---
 
 ## Database Setup & Seeding

@@ -67,10 +67,8 @@ export const proposalSchema = z.object({
   hasProjectManager: z.string().optional(),
   additionalInfo: z.string().optional(),
 }).superRefine((data, ctx) => {
-  // If about the client is a business, require authorized representatives
-  // Note: Since 'businessEntity' is now required, it will always be a business in this context,
-  // but let's assume if businessEntity is filled, we need an authorized rep.
-  if (data.businessEntity && data.businessEntity.trim().length > 0) {
+  // Only business clients are asked for an authorized representative in the form.
+  if (data.businessEntity === 'Business') {
     if (!data.authorizedRepresentatives || data.authorizedRepresentatives.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

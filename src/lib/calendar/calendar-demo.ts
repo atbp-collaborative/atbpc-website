@@ -9,6 +9,7 @@ export interface DemoRequest {
   meetingType: DemoMeetingType;
   date: string;
   time: string;
+  duration?: number;
   status: DemoRequestStatus;
   createdAt: string;
 }
@@ -102,21 +103,22 @@ export function formatDemoDate(date: string, options?: Intl.DateTimeFormatOption
 
 export function demoSlots(state: CalendarDemoState, meetingType: DemoMeetingType): string[] {
   const duration = DEMO_EVENT_TYPES[meetingType].duration;
+  const increment = meetingType === 'meet-up' ? 60 : 30;
   const slots: string[] = [];
-  for (let minute = state.startHour * 60; minute + duration <= state.endHour * 60; minute += 30) {
+  for (let minute = state.startHour * 60; minute + duration <= state.endHour * 60; minute += increment) {
     slots.push(timeFromMinutes(minute));
   }
   return slots;
 }
 
-export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType): boolean {
+export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType, duration = DEMO_EVENT_TYPES[meetingType].duration): boolean {
   const start = minutesFromTime(time);
-  const end = start + DEMO_EVENT_TYPES[meetingType].duration;
+  const end = start + duration;
   const overlaps = (otherTime: string, duration: number) => {
     const otherStart = minutesFromTime(otherTime);
     return start < otherStart + duration && otherStart < end;
   };
   return state.blocks.some((block) => block.date === date && overlaps(block.time, block.duration)) ||
     state.requests.some((request) => request.date === date && request.status !== 'rejected' &&
-      overlaps(request.time, DEMO_EVENT_TYPES[request.meetingType].duration));
+      overlaps(request.time, request.duration ?? DEMO_EVENT_TYPES[request.meetingType].duration));
 }

@@ -7,7 +7,7 @@ import { AdminHeader } from '@/components/admin/AdminHeader';
 import { DemoScheduler } from '@/components/calendar/DemoScheduler';
 import { useCalendarDemo } from '@/hooks/admin/useCalendarDemo';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
-import { DEMO_EVENT_TYPES, DemoMeetingType, DemoRequestStatus, WEEKDAY_LABELS, formatDemoDate, formatDemoTime } from '@/lib/calendar/calendar-demo';
+import { DEMO_EVENT_TYPES, DemoMeetingType, DemoRequestStatus, WEEKDAY_LABELS, formatDemoDate, formatDemoTime, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 const PREVIEW_URL = '/contact/case-study-house/discovery-session';
 const FILTERS = ['all', 'pending', 'approved', 'rejected'] as const;
@@ -91,7 +91,8 @@ export function AdminCalendarClient() {
                   <Detail label="Project" value={selected.project} />
                   <Detail label="Session" value={DEMO_EVENT_TYPES[selected.meetingType].label} />
                   <Detail label="Date" value={formatDemoDate(selected.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} />
-                  <Detail label="Time" value={`${formatDemoTime(selected.time)} · Manila time`} />
+                  <Detail label="Time" value={`${formatDemoTime(selected.time)}–${formatDemoTime(timeFromMinutes(minutesFromTime(selected.time) + (selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration)))} · Manila time`} />
+                  <Detail label="Duration" value={`${selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration} minutes`} />
                 </dl>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {selected.status !== 'approved' && <button type="button" onClick={() => setStatus(selected.id, 'approved')} className="inline-flex items-center gap-1.5 rounded-xl bg-space-sparkle px-4 py-2.5 text-caption font-semibold text-white cursor-pointer"><Check size={16} /> Approve demo</button>}

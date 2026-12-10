@@ -7,6 +7,12 @@
     "build": "next build",
     "start": "next start --port=3000",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:forms": "vitest run tests/forms",
+    "test:forms:browser": "playwright test",
+    "test:forms:browser:ui": "playwright test --ui",
+    "test:forms:all": "npm run test:forms && npm run test:forms:browser",
     "seed:storage": "node --experimental-strip-types --env-file=.env.local scripts/seed-storage-media.ts",
     "audit:orphaned-media": "node --experimental-strip-types --env-file=.env.local scripts/audit-orphaned-media.ts"
   },
@@ -30,11 +36,13 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^22.14.0",
     "@types/react": "19.2.18",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.1.14",
-    "typescript": "~5.8.2"
+    "typescript": "~5.8.2",
+    "vitest": "^5.1.2"
   }
 }

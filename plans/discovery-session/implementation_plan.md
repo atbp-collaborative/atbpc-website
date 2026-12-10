@@ -27,7 +27,7 @@ The existing meet-up reminder stays as it is. Since this page currently creates 
 ## Scheduler
 
 1. In the public `DemoScheduler` header, remove the “Discovery sessions” eyebrow, change “choose a time” to “discovery sessions,” and remove the duration/location summary line. Preserve the timezone label and the meeting-type prompt when no type is selected. Keep the admin scheduler header behavior intact.
-2. Keep past dates disabled using Manila calendar dates. Also prevent a stale selected date from remaining actionable after a day or month change; clear any selection when the date or meeting type changes.
+2. Keep past dates disabled using Manila calendar dates. For the public form, require the visitor to choose a date explicitly; an initially displayed day does not count as a selected date. Prevent a stale selected date from remaining actionable after a day or month change; clear the chosen date and timeslots when the meeting type changes.
 3. Generate online start times every 30 minutes and meet-up start times every 60 minutes in `calendar-demo.ts`, while retaining each type's base slot duration (30 and 60 minutes respectively).
 4. Replace the single selected slot in `CalendarPreview.tsx` with a one-date, consecutive range. Clicking an unselected slot adds it only when it touches the start or end of the range. Clicking a selected slot deselects it; when it is inside the range, remove that slot and all later slots so the remainder stays consecutive. Show a short hint when a separated slot is attempted. A selected slot must have a pressed state and visible selected styling.
 5. Calculate start, end, and duration from the range. Extend demo requests with duration or end time, and update overlap checks so the full selected interval is unavailable to other visitors. Update `AdminCalendarClient.tsx` to display the actual request interval and duration. Recheck every selected slot immediately before adding a demo request.
@@ -36,15 +36,17 @@ The existing meet-up reminder stays as it is. Since this page currently creates 
 ## Confirmation modal and submission
 
 1. Remove the selected-time confirmation div from beneath the scheduler.
-2. Put a **Submit** button at the top right of the page header in `DiscoverySessionForm.tsx`. Disable it until meeting type, required form sections, and a valid consecutive selection are present.
-3. Clicking Submit opens a confirmation modal showing **date, time range, duration, and mode** (Meet-up or Online), in Manila time. Provide Cancel and a final confirmation action. Keep the selected range visible in the scheduler while the modal is open.
-4. On final confirmation, revalidate the form, date, selected interval, and availability before creating the demo request. Show success or an actionable error and prevent double submission. Keep the current browser-local demo behavior until the planned live booking integration is connected.
+2. Put a **Submit** button at the top right of the page header in `DiscoverySessionForm.tsx`. Disable it until **all required fields have valid inputs**: meeting type, client details, project details, venue details for meet-ups, an explicitly selected future or current date, and at least one available timeslot in a valid consecutive range.
+3. Treat the date and timeslot picker as required form inputs. Feed their selected date, start time, and derived end time into form validation; make `date`, `startTime`, and `endTime` required in `discoverySchema` and `isDiscoveryFormComplete`. Clearing the date or all timeslots must immediately disable Submit.
+4. Clicking Submit opens a confirmation modal showing **date, time range, duration, and mode** (Meet-up or Online), in Manila time. Provide Cancel and a final confirmation action. Keep the selected range visible in the scheduler while the modal is open.
+5. On final confirmation, revalidate the form, date, selected interval, and availability before creating the demo request. Show success or an actionable error and prevent double submission. Keep the current browser-local demo behavior until the planned live booking integration is connected.
 
 ## Verification
 
 - Client address defaults to Philippines, displays Country, and blocks Done and Submit until the required address parts are present; another country follows the foreign-address path.
 - Venue Location accepts valid map URLs and rejects prose, malformed URLs, and non-web schemes; the three map links open correctly.
 - Past dates cannot be chosen, and selected dates do not become actionable after they pass in Manila time.
+- Submit stays disabled until every required field is valid and the visitor explicitly chooses a date and at least one timeslot. Clearing either selection disables it again; a direct submission without them fails schema validation.
 - Online times step by 30 minutes; meet-up times step by one hour. Clicking a selected slot deselects it, separated ranges are prevented, and changing date/type clears the range.
 - A multi-slot request records its full duration; overlapping slots become unavailable in both public and admin previews. The header Submit button and modal show the correct date, time range, duration, and mode.
 - The removed header, summary, disconnected line, and inline confirmation div no longer appear. Run `npm run typecheck` and `npm run build`, then inspect desktop and mobile layouts.

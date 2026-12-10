@@ -1,7 +1,7 @@
 import React from 'react';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { FormFieldRenderer } from '@/components/forms/form-fields';
-import { DiscoverySessionFormData, isVenueDetailsValid } from '@/lib/forms/discovery.schema';
+import { DiscoverySessionFormData, isValidLocationUrl, isVenueDetailsValid } from '@/lib/forms/discovery.schema';
 
 interface Props {
   isOpen: boolean;
@@ -23,6 +23,11 @@ export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode,
       isCloseDisabled={!isVenueDetailsValid(formData)}
     >
       <div className="flex flex-col gap-4 text-left">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-caption">
+          <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" className="text-space-sparkle underline">Google Maps</a>
+          <a href="https://www.bing.com/maps" target="_blank" rel="noopener noreferrer" className="text-space-sparkle underline">Bing Maps</a>
+          <a href="https://www.waze.com/live-map" target="_blank" rel="noopener noreferrer" className="text-space-sparkle underline">Waze</a>
+        </div>
         <FormFieldRenderer
           config={{
             type: 'text',
@@ -39,10 +44,10 @@ export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode,
         
         <FormFieldRenderer
           config={{
-            type: 'text',
+            type: 'url',
             name: 'location',
-            label: 'Location',
-            placeholder: 'Paste Google Maps or location URL',
+            label: 'Location URL',
+            placeholder: 'https://maps.example.com/…',
             required: true,
           }}
           value={typeof formData.location === 'string' ? formData.location : ''}
@@ -50,6 +55,9 @@ export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode,
           isDarkMode={isDarkMode}
           theme="neutral"
         />
+        {typeof formData.location === 'string' && formData.location.trim() && !isValidLocationUrl(formData.location) && (
+          <p role="alert" className="text-mini text-rose-600">Enter a valid http:// or https:// map URL.</p>
+        )}
       </div>
     </InfoModal>
   );
