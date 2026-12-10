@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { FileUploadField } from '@/components/forms/form-fields/FileUploadField';
 import { CareerFormData, CareerFormType, getDocumentFieldsForStructure } from '@/lib/forms/career.schema';
+import { hasUploadedFile } from '@/lib/forms/modalValidation';
 
 interface DocumentsModalProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
   }, [isOpen, onClose]);
 
   const documentFields = getDocumentFieldsForStructure(formData.structure, formType);
+  const isConfirmDisabled = documentFields.length === 0 || documentFields.some(field => !hasUploadedFile((formData as unknown as Record<string, unknown>)[field.name]));
 
   return (
     <AnimatePresence>
@@ -67,7 +69,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
               <div className="flex items-center gap-3">
                 <div>
                   <h2 className="text-h2 font-sans font-bold tracking-tight lowercase">Documents</h2>
-                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">* marks documents required for your role</p>
+                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">Upload all listed documents to confirm</p>
                 </div>
               </div>
               <button onClick={onClose} className={`p-2 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/10 text-bright-gray/80 hover:text-white' : 'hover:bg-vintage-charcoal/10 text-vintage-charcoal/80 hover:text-vintage-charcoal'}`}>
@@ -86,7 +88,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                       <FileUploadField
                         name={field.name}
                         label={field.label}
-                        required={field.required}
+                        required
                         value={(formData as any)[field.name]}
                         onChange={onChange}
                         isDarkMode={isDarkMode}
@@ -104,8 +106,9 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
               <Button
                 label="Confirm"
                 onClick={onClose}
+                disabled={isConfirmDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

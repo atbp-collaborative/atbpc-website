@@ -7,6 +7,7 @@ type SelectFieldProps = Omit<SelectFieldConfig, 'type' | 'label'> & FieldRenderP
   label?: React.ReactNode;
   disabled?: boolean;
   required?: boolean;
+  hideRequiredIndicator?: boolean;
   /** Tighter vertical padding (py-1.5 instead of py-2) to match a denser surrounding layout. */
   dense?: boolean;
 };
@@ -22,6 +23,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
   theme = 'neutral',
   disabled = false,
   required = false,
+  hideRequiredIndicator = false,
   dense = false,
 }) => {
   const styles = getFieldThemeStyles(theme, isDarkMode);
@@ -36,7 +38,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
       {label && (
         <label className={styles.label}>
           {label}
-          {required && ' *'}
+          {required && !hideRequiredIndicator && ' *'}
         </label>
       )}
       <div className="relative">

@@ -10,7 +10,7 @@ export interface DemoRequest {
   date: string;
   time: string;
   duration?: number;
-  kind?: 'timed' | 'all-day';
+  kind?: 'timed' | 'all-day' | 'quick-all-day';
   endDate?: string;
   status: DemoRequestStatus;
   createdAt: string;
@@ -74,11 +74,17 @@ export function isPublicDateAllowed(date: string, meetingType: DemoMeetingType, 
     BOOKABLE_WEEKDAYS[meetingType].includes(demoWeekday(date));
 }
 
+export function isMultipleDaysDateAllowed(date: string, today = todayInManila()): boolean {
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : new Date(NaN);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
+    date >= addDemoDays(today, 7) && isMonthBookable(date.slice(0, 7), today);
+}
+
 export function meetUpDatesInRange(start: string, end: string): string[] {
   if (!start || !end || end < start) return [];
   const dates: string[] = [];
-  for (let date = start; date <= end && dates.length < 100; date = addDemoDays(date, 1)) {
-    if (BOOKABLE_WEEKDAYS['meet-up'].includes(demoWeekday(date))) dates.push(date);
+  for (let date = start; date <= end && dates.length < 200; date = addDemoDays(date, 1)) {
+    dates.push(date);
   }
   return dates;
 }
@@ -166,6 +172,9 @@ export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: st
   if (state.blocks.some((block) => conflictsWithTimedHold(date, time, duration, block.date, block.time, block.duration))) return true;
   return state.requests.some((request) => {
     if (request.status === 'rejected') return false;
+    if (request.kind === 'quick-all-day') {
+      return FIXED_SLOTS.some((slot) => slotsConflict(date, time, request.date, slot));
+    }
     if (request.kind === 'all-day' && request.endDate) {
       const booked = meetUpDatesInRange(request.date, request.endDate);
       const trailing = followingWorkingDays(request.endDate);
@@ -183,9 +192,13 @@ export function isPublicSlotUnavailable(state: CalendarDemoState, date: string, 
 }
 
 export function isAllDayMeetUpAvailable(state: CalendarDemoState, start: string, end: string, today = todayInManila()): boolean {
-  if (!isPublicDateAllowed(start, 'meet-up', today) || !isPublicDateAllowed(end, 'meet-up', today) || end < start) return false;
+  if (!isMultipleDaysDateAllowed(start, today) || !isMultipleDaysDateAllowed(end, today) || end < start) return false;
   const days = meetUpDatesInRange(start, end);
   if (!days.length || days.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')))) return false;
   const trailing = followingWorkingDays(end);
   return !trailing.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')));
+}
+
+export function isQuickAllDayAvailable(state: CalendarDemoState, date: string, today = todayInManila()): boolean {
+  return FIXED_SLOTS.every((time) => !isPublicSlotUnavailable(state, date, time, 'meet-up', today));
 }

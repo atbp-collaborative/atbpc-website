@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CalendarDemoState, DemoRequest, addDemoMonths, followingWorkingDays,
-  isAllDayMeetUpAvailable, isDemoSlotTaken, isMonthBookable, isPublicDateAllowed,
+  isAllDayMeetUpAvailable, isDemoSlotTaken, isMonthBookable, isMultipleDaysDateAllowed, isPublicDateAllowed, isQuickAllDayAvailable,
   isPublicSlotUnavailable, meetUpDatesInRange,
 } from '@/lib/calendar/calendar-demo';
 
@@ -77,5 +77,28 @@ describe('discovery scheduling policy', () => {
     expect(isAllDayMeetUpAvailable(booked, '2026-12-16', '2026-12-18', '2026-12-08')).toBe(false);
     const trailing = { ...emptyState, requests: [request({ date: '2026-12-22', time: '14:00', meetingType: 'online' })] };
     expect(isAllDayMeetUpAvailable(trailing, '2026-12-16', '2026-12-18', '2026-12-08')).toBe(false);
+  });
+
+  it('allows every weekday in Multiple Days while enforcing the lead time and booked dates', () => {
+    expect(isMultipleDaysDateAllowed('2026-12-19', today)).toBe(true);
+    expect(isMultipleDaysDateAllowed('2026-12-20', today)).toBe(true);
+    expect(isMultipleDaysDateAllowed('2026-12-16', today)).toBe(false);
+    expect(meetUpDatesInRange('2026-12-18', '2026-12-21')).toEqual(['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21']);
+    expect(isAllDayMeetUpAvailable(emptyState, '2026-12-19', '2026-12-20', today)).toBe(true);
+    const booked = { ...emptyState, requests: [request({ date: '2026-12-20', time: '10:00' })] };
+    expect(isAllDayMeetUpAvailable(booked, '2026-12-19', '2026-12-21', today)).toBe(false);
+  });
+
+  it('reserves all three starts for a Quick Meet-up All Day request', () => {
+    const date = '2026-12-17';
+    expect(isQuickAllDayAvailable(emptyState, date, today)).toBe(true);
+    for (const time of ['10:00', '14:00', '19:00']) {
+      const state = { ...emptyState, requests: [request({ date, time })] };
+      expect(isQuickAllDayAvailable(state, date, today)).toBe(false);
+    }
+    const state = { ...emptyState, requests: [request({ kind: 'quick-all-day', date, time: '' })] };
+    for (const time of ['10:00', '14:00', '19:00']) {
+      expect(isDemoSlotTaken(state, date, time, 'online')).toBe(true);
+    }
   });
 });

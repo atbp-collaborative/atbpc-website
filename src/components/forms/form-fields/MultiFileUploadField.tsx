@@ -76,9 +76,11 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
   return (
     <div className="flex flex-col space-y-1.5">
       {label && (
-        <label className="text-caption font-sans font-medium text-space-sparkle flex flex-col sm:flex-row sm:items-baseline">
-          <span>{label}</span>
-          {note && <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note}</span>}
+        <label className={styles.label}>
+          <span className="flex flex-col sm:flex-row sm:items-baseline">
+            <span>{label}</span>
+            {note && <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note}</span>}
+          </span>
         </label>
       )}
 

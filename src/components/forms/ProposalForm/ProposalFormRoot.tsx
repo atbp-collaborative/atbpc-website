@@ -2,14 +2,13 @@
 
 import React, { useState } from 'react';
 import { usePersistentForm } from '@/hooks/usePersistentForm';
-import { defaultProposalFormData, ProposalFormData, proposalSchema } from '@/lib/forms/proposal.schema';
+import { defaultProposalFormData, ProposalFormData, proposalSchema, isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete } from '@/lib/forms/proposal.schema';
 import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { Step1Contact } from './Step1Contact';
 import { Step2Services } from './Step2Services';
 import { Step3Property } from './Step3Property';
 import { Step4Additional } from './Step4Additional';
 import { useTheme } from '@/context/ThemeContext';
-import { Button } from '@/components/primitives/buttons/Button';
 import { Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toast } from 'sonner';
@@ -24,6 +23,14 @@ export const ProposalFormRoot: React.FC = () => {
 
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const totalSteps = isDesktop ? 2 : 4;
+  const contactComplete = isProposalContactComplete(formData);
+  const servicesComplete = isProposalServicesComplete(formData);
+  const propertyComplete = isProposalPropertyComplete(formData);
+  const additionalComplete = isProposalAdditionalComplete(formData);
+  const currentStepComplete = isDesktop
+    ? currentStep === 1 ? contactComplete && servicesComplete : propertyComplete && additionalComplete
+    : [contactComplete, servicesComplete, propertyComplete, additionalComplete][currentStep - 1];
+  const proposalComplete = proposalSchema.safeParse(formData).success;
 
   if (!isLoaded) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-space-sparkle opacity-60" size={32} /></div>;
 
@@ -31,7 +38,9 @@ export const ProposalFormRoot: React.FC = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleNext = () => setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+  const handleNext = () => {
+    if (currentStepComplete) setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+  };
   const handlePrev = () => setCurrentStep(prev => Math.max(prev - 1, 1));
 
   const handleSubmit = async () => {
@@ -43,7 +52,7 @@ export const ProposalFormRoot: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      saveIntakeRecord('proposal', formData as Record<string, unknown>);
+      saveIntakeRecord('proposal', result.data as Record<string, unknown>);
       setSubmitSuccess(true);
       toast.success('Proposal saved to this browser.');
       clearForm();
@@ -121,34 +130,34 @@ export const ProposalFormRoot: React.FC = () => {
         {submitError && <p className="text-red-500 text-sm mt-4">{submitError}</p>}
       </div>
 
-      <div className="flex justify-between mt-auto pt-4 pb-6 border-t border-space-sparkle/10">
-        <button
+      <div className="grid grid-cols-2 gap-4 mt-auto pt-4 pb-6 border-t border-space-sparkle/10">
+        {currentStep > 1 && <button
           type="button"
           onClick={handlePrev}
-          disabled={currentStep === 1 || isSubmitting}
-          className={`font-medium uppercase tracking-widest !text-mini rounded-none transition-all flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 select-none !py-2 !px-4 space-x-2 border ${isDarkMode ? 'border-bright-gray/30 text-white hover:bg-white/10' : 'border-vintage-charcoal/30 text-vintage-charcoal hover:bg-vintage-charcoal/5'} disabled:cursor-not-allowed disabled:opacity-50`}
+          disabled={isSubmitting}
+          className={`justify-self-start w-full max-w-44 font-medium uppercase tracking-widest !text-mini rounded-xl transition-all flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 select-none py-2.5 px-5 space-x-2 border ${isDarkMode ? 'border-bright-gray/30 text-white hover:bg-white/10' : 'border-vintage-charcoal/30 text-vintage-charcoal hover:bg-vintage-charcoal/5'} disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <ArrowLeft size={16} />
           <span>Back</span>
-        </button>
+        </button>}
 
         {currentStep < totalSteps ? (
-          <Button 
-            type="filled" 
+          <button
+            type="button"
             onClick={handleNext}
-            label="Next Step"
-            className="space-x-2 !text-mini !py-2 !px-4"
+            disabled={!currentStepComplete || isSubmitting}
+            className="col-start-2 justify-self-end w-full max-w-44 min-w-0 rounded-xl py-2.5 px-4 bg-space-sparkle text-bright-gray text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
+            <span>Next Step</span>
             <ArrowRight size={16} />
-          </Button>
+          </button>
         ) : (
-          <Button 
-            type="filled" 
+          <button
+            type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting}
-            label={isSubmitting ? "Submitting..." : "Submit Proposal"}
-            className="!text-mini !py-2 !px-4"
-          />
+            disabled={!proposalComplete || isSubmitting}
+            className="col-start-2 justify-self-end w-full max-w-44 shrink-0 rounded-xl bg-space-sparkle px-5 py-2.5 text-caption font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+          >{isSubmitting ? 'Submitting...' : 'Submit Proposal'}</button>
         )}
       </div>
     </div>

@@ -75,7 +75,7 @@ export function AdminCalendarClient() {
                 {filtered.length === 0 && <p className="rounded-xl border border-dashed border-black/15 p-8 text-center text-caption opacity-60 dark:border-white/15">No requests in this view.</p>}
                 {filtered.map((request) => (
                   <button key={request.id} type="button" onClick={() => setSelectedId(request.id)} className={`flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer ${selected?.id === request.id ? 'border-space-sparkle bg-space-sparkle/5' : 'border-black/10 hover:border-space-sparkle/40 dark:border-white/10'}`}>
-                    <span className="min-w-0"><span className="block truncate text-caption font-semibold">{request.name}</span><span className="mt-1 block text-mini opacity-60">{DEMO_EVENT_TYPES[request.meetingType].label} · {formatDemoDate(request.date)}{request.kind === 'all-day' && request.endDate ? `–${formatDemoDate(request.endDate)} · All Day` : ` · ${formatDemoTime(request.time)}`}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-caption font-semibold">{request.name}</span><span className="mt-1 block text-mini opacity-60">{DEMO_EVENT_TYPES[request.meetingType].label} · {formatDemoDate(request.date)}{request.kind === 'all-day' && request.endDate ? `–${formatDemoDate(request.endDate)} · Multiple Days` : request.kind === 'quick-all-day' ? ' · All Day' : ` · ${formatDemoTime(request.time)}`}</span></span>
                     <StatusBadge status={request.status} />
                   </button>
                 ))}
@@ -91,7 +91,7 @@ export function AdminCalendarClient() {
                   <Detail label="Project" value={selected.project} />
                   <Detail label="Session" value={DEMO_EVENT_TYPES[selected.meetingType].label} />
                   <Detail label="Date" value={`${formatDemoDate(selected.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${selected.kind === 'all-day' && selected.endDate && selected.endDate !== selected.date ? ` – ${formatDemoDate(selected.endDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}` : ''}`} />
-                  {selected.kind === 'all-day' && selected.endDate ? <Detail label="Schedule" value={`All Day · ${meetUpDatesInRange(selected.date, selected.endDate).length} meet-up day(s)`} /> : <>
+                  {selected.kind === 'all-day' && selected.endDate ? <Detail label="Schedule" value={`Multiple Days · ${meetUpDatesInRange(selected.date, selected.endDate).length} day(s)`} /> : selected.kind === 'quick-all-day' ? <Detail label="Schedule" value="All Day · all three slots" /> : <>
                     <Detail label="Time" value={`${formatDemoTime(selected.time)}–${formatDemoTime(timeFromMinutes(minutesFromTime(selected.time) + (selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration)))} · Manila time`} />
                     <Detail label="Duration" value={`${selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration} minutes`} />
                   </>}
@@ -111,7 +111,7 @@ export function AdminCalendarClient() {
         {tab === 'settings' && <div className="grid gap-5 lg:grid-cols-2">
           <section className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6">
             <h2 className="text-h2 font-major font-bold lowercase">weekly availability</h2><p className="mt-1 text-caption opacity-60">Fixed starts in Asia/Manila: 10:00 AM, 2:00 PM, and 7:00 PM.</p>
-            <p className="mt-5 text-caption">Online: Tuesday–Thursday. Meet-up: Wednesday–Friday. All-day meet-ups can span one or more eligible days. Requests open seven days ahead and close before the sixth future month.</p>
+            <p className="mt-5 text-caption">Online: Tuesday–Thursday. Quick Meet-up: Wednesday–Friday, with an All Day option. Multiple Days can span any day of the week. Requests open seven days ahead and close before the sixth future month.</p>
           </section>
           <section className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6"><h2 className="text-h2 font-major font-bold lowercase">event types</h2><p className="mt-1 text-caption opacity-60">The two session types share one schedule.</p><div className="mt-5 space-y-3">{(Object.keys(DEMO_EVENT_TYPES) as DemoMeetingType[]).map((type) => <div key={type} className="rounded-xl border border-black/10 p-4 dark:border-white/10"><p className="text-caption font-semibold">{DEMO_EVENT_TYPES[type].label}</p><p className="mt-1 text-mini opacity-60">{DEMO_EVENT_TYPES[type].duration} minutes · {DEMO_EVENT_TYPES[type].location}</p></div>)}</div><p className="mt-5 text-mini opacity-55">Meet-up duration is illustrative until the Cal.com account settings can be reviewed.</p><button type="button" onClick={reset} className="mt-5 inline-flex items-center gap-1.5 text-caption font-semibold text-space-sparkle hover:underline cursor-pointer"><RotateCcw size={14} /> Reset sample data</button></section>
         </div>}

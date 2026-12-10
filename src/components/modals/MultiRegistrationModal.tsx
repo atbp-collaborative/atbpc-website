@@ -6,6 +6,7 @@ import { X, FileText } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { FormFieldRenderer } from '@/components/forms/form-fields';
 import { PartnerFormVariant } from '@/lib/forms/partner.schema';
+import { hasUploadedFile } from '@/lib/forms/modalValidation';
 
 interface BusinessRegistrations {
   secRegistration: File | null;
@@ -77,12 +78,14 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
       ? 'Documents'
       : 'Business Registrations';
 
-  const modalSubtitle = variant === 'consultant'
-    ? 'Upload a PRC or PTR credential; other documents may be added now'
-    : 'Add available business registrations';
+  const modalSubtitle = 'Upload all listed documents to save';
 
   const saveButtonLabel = variant === 'supplier' ? 'Save Registrations' : 'Save Documents';
   const acceptedFileTypes = '.pdf,.jpg,.jpeg,.gif,.png';
+  const visibleFields: (keyof BusinessRegistrations)[] = variant === 'consultant'
+    ? ['secRegistration', 'birRegistration', 'dtiRegistration', 'philgepsRegistration', 'prcLicense', 'ptrLicense']
+    : ['secRegistration', 'birRegistration', 'dtiRegistration', 'philgepsRegistration'];
+  const isSaveDisabled = visibleFields.some(field => !hasUploadedFile(registrations[field]));
 
   return (
     <AnimatePresence>
@@ -129,6 +132,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                     type: 'file',
                     name: 'secRegistration',
                     label: 'SEC Registration',
+                    required: true,
                     accept: acceptedFileTypes,
                     typeHint: '(PDF, JPG, GIF, PNG)',
                     variant: 'compact'
@@ -142,6 +146,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                     type: 'file',
                     name: 'birRegistration',
                     label: 'BIR Registration',
+                    required: true,
                     accept: acceptedFileTypes,
                     typeHint: '(PDF, JPG, GIF, PNG)',
                     variant: 'compact'
@@ -155,6 +160,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                     type: 'file',
                     name: 'dtiRegistration',
                     label: 'DTI Registration',
+                    required: true,
                     accept: acceptedFileTypes,
                     typeHint: '(PDF, JPG, GIF, PNG)',
                     variant: 'compact'
@@ -182,6 +188,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                         )
                       </span>
                     ),
+                    required: true,
                     accept: acceptedFileTypes,
                     typeHint: '(PDF, JPG, GIF, PNG)',
                     variant: 'compact'
@@ -197,6 +204,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                         type: 'file',
                         name: 'prcLicense',
                         label: 'PRC License',
+                        required: true,
                         accept: acceptedFileTypes,
                         typeHint: '(PDF, JPG, GIF, PNG)',
                         variant: 'compact'
@@ -210,6 +218,7 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
                         type: 'file',
                         name: 'ptrLicense',
                         label: 'PTR License',
+                        required: true,
                         accept: acceptedFileTypes,
                         typeHint: '(PDF, JPG, GIF, PNG)',
                         variant: 'compact'
@@ -227,8 +236,9 @@ export const MultiRegistrationModal: React.FC<MultiRegistrationModalProps> = ({
               <Button
                 label={saveButtonLabel}
                 onClick={handleSave}
+                disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

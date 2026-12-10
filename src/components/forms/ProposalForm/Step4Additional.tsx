@@ -6,7 +6,6 @@ import { TextAreaField } from '@/components/forms/form-fields/TextAreaField';
 import { MultiFileUploadField } from '@/components/forms/form-fields/MultiFileUploadField';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
 import { FileUploadField } from '@/components/forms/form-fields/FileUploadField';
-import { getFieldThemeStyles } from '@/components/forms/form-fields/fieldStyles';
 
 interface Props {
   formData: ProposalFormData;
@@ -15,13 +14,22 @@ interface Props {
 }
 
 export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDarkMode }) => {
-  const fieldStyles = getFieldThemeStyles('neutral', isDarkMode);
+  const handleDocument = (field: 'tctDocument' | 'lotPlanDocument' | 'dorDocument', file: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateField(field, { name: file.name, type: file.type, size: file.size, content: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h2 className="font-sans text-body font-bold text-space-sparkle mb-2">Step 4. Additional Information (Optional)</h2>
-        <p className="text-caption opacity-60">Upload relevant files and share any extra details.</p>
+        <h2 className="font-sans text-body font-bold text-space-sparkle mb-2">Step 4. Additional Information</h2>
+        <p className="text-caption opacity-60">Upload the required documents and share any extra details.</p>
       </div>
 
       <div className="space-y-10">
@@ -57,9 +65,9 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
               <FileUploadField
                 name="tctDocument"
                 label="TCT / OCT / CCT"
-                badge="!"
+                required
                 value={formData.tctDocument as any}
-                onChange={(name, val) => updateField(name as any, val)}
+                onChange={(_, val) => handleDocument('tctDocument', val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
                 variant="compact"
@@ -70,9 +78,9 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
               <FileUploadField
                 name="lotPlanDocument"
                 label="Lot Plan / Lease Plan"
-                badge="!"
+                required
                 value={formData.lotPlanDocument as any}
-                onChange={(name, val) => updateField(name as any, val)}
+                onChange={(_, val) => handleDocument('lotPlanDocument', val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
                 variant="compact"
@@ -83,9 +91,9 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
               <FileUploadField
                 name="dorDocument"
                 label="Deed of Restrictions"
-                badge="!"
+                required
                 value={formData.dorDocument as any}
-                onChange={(name, val) => updateField(name as any, val)}
+                onChange={(_, val) => handleDocument('dorDocument', val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
                 variant="compact"
@@ -115,6 +123,7 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
               value={formData.hasProjectManager || ''}
               onChange={(name, val) => updateField('hasProjectManager', val)}
               isDarkMode={isDarkMode}
+              required
             />
           </div>
 
@@ -129,6 +138,7 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
                 onChange={(name, val) => updateField('additionalInfo', val)}
                 isDarkMode={isDarkMode}
                 rows={4}
+                required
               />
             </div>
           )}

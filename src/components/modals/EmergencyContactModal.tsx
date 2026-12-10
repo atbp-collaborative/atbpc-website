@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
+import { hasInput, isEmailInputValid, isFullAddressComplete } from '@/lib/forms/modalValidation';
 import { TextField } from '@/components/forms/form-fields';
 import { AddressField } from '@/components/forms/form-fields/AddressField';
 import { PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
@@ -80,15 +81,15 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const isEmailValid = !email.trim() || emailRegex.test(email.trim());
+  const isEmailValid = isEmailInputValid(email);
   const isApplicantAddressValid = isAddressComplete(applicantAddress);
-  const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isAddressComplete(address);
+  const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isFullAddressComplete(address);
 
   const isSaveDisabled = 
     !name.trim() || 
     !relationship.trim() || 
     !number.trim() || 
+    !hasInput(landline) ||
     !isEmailValid || 
     !isAddressValid;
 
@@ -171,6 +172,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onChange={(_, val) => setLandline(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
               <TextField
                 name="emergency-email"
@@ -180,6 +182,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onChange={(_, val) => setEmail(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
               
               <div className="space-y-4 pt-2">
@@ -208,6 +211,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                     theme="neutral"
                     columns={1}
                     required
+                    requireAllFields
                   />
                 )}
               </div>
@@ -219,7 +223,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

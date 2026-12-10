@@ -6,6 +6,7 @@ import { X, Trash2, MapPin } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerAddress, isPartnerAddressValid } from '@/lib/forms/partner.schema';
+import { hasInput, isFullAddressComplete } from '@/lib/forms/modalValidation';
 import { AddressField, SelectField, TextField, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields';
 
 interface MultiAddressModalProps {
@@ -70,7 +71,9 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
     onClose();
   };
 
-  const isSaveDisabled = addresses.length === 0 || addresses.some(a => !isPartnerAddressValid(a));
+  const isSaveDisabled = addresses.length === 0 || addresses.some(a =>
+    !isPartnerAddressValid(a) || !isFullAddressComplete(a) || !hasInput(a.landline) || !hasInput(a.mapLink)
+  );
 
   return (
     <AnimatePresence>
@@ -138,6 +141,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                     isDarkMode={isDarkMode}
                     theme="neutral"
                     required
+                    requireAllFields
                   />
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -149,6 +153,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                       onChange={(_, val) => handleUpdate(idx, { landline: val })}
                       isDarkMode={isDarkMode}
                       theme="neutral"
+                      required
                     />
                     <TextField
                       name={`mapLink-${idx}`}
@@ -158,6 +163,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                       onChange={(_, val) => handleUpdate(idx, { mapLink: val })}
                       isDarkMode={isDarkMode}
                       theme="neutral"
+                      required
                     />
                   </div>
                 </div>
@@ -181,7 +187,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

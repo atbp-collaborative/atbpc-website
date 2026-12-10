@@ -418,6 +418,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
       <InfoModal
         isOpen={showConditionsModal}
+        hideIcon
         onClose={() => setShowConditionsModal(false)}
         onConfirm={() => {
           setConditionsAcknowledged(true);

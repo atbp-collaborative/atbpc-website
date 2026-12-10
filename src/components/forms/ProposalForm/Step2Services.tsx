@@ -45,6 +45,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               value={formData.category || ''}
               onChange={handleCategoryChange}
               isDarkMode={isDarkMode}
+              required
             />
 
             <SelectField
@@ -56,6 +57,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('typology', val)}
               isDarkMode={isDarkMode}
               disabled={!formData.category}
+              required
             />
 
             <SelectField
@@ -67,6 +69,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('projectType', val)}
               isDarkMode={isDarkMode}
               disabled={!formData.typology}
+              required
             />
           </div>
         </div>

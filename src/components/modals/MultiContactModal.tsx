@@ -6,6 +6,7 @@ import { X, Trash2, Phone } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerContact, isPartnerContactValid } from '@/lib/forms/partner.schema';
+import { hasInput } from '@/lib/forms/modalValidation';
 import { TextField } from '@/components/forms/form-fields';
 
 interface MultiContactModalProps {
@@ -64,7 +65,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
     onClose();
   };
 
-  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c));
+  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c) || !hasInput(c.description));
 
   return (
     <AnimatePresence>
@@ -123,6 +124,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                       onChange={(_, val) => handleUpdate(idx, { description: val })}
                       isDarkMode={isDarkMode}
                       theme="neutral"
+                      required
                     />
                   </div>
                   {contacts.length > 1 && (
@@ -151,7 +153,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

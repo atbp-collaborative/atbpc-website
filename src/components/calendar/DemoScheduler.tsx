@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock3, MapPin } from 'lucide-react';
 import {
   CalendarDemoState, DemoMeetingType, FIXED_SLOTS, WEEKDAY_LABELS,
   addDemoDays, addDemoMonths, demoWeekday, formatDemoDate, formatDemoTime,
-  isAllDayMeetUpAvailable, isDemoSlotTaken, isMonthBookable, isPublicDateAllowed,
+  isAllDayMeetUpAvailable, isDemoSlotTaken, isMonthBookable, isMultipleDaysDateAllowed, isPublicDateAllowed, isQuickAllDayAvailable,
   isPublicSlotUnavailable, meetUpDatesInRange, todayInManila,
 } from '@/lib/calendar/calendar-demo';
 
@@ -19,15 +19,18 @@ interface Props {
   selectedEndDate?: string | null;
   selectedTime?: string | null;
   onDateClick?: (date: string | null) => void;
+  onDateRange?: (start: string, end: string) => void;
 }
 
-export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode, onSlotClick, selectedDate, selectedEndDate, selectedTime, onDateClick }: Props) {
+export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode, onSlotClick, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange }: Props) {
   const today = todayInManila();
   const firstBookableMonth = addDemoDays(today, 7).slice(0, 7);
   const [adminDate, setAdminDate] = useState(addDemoDays(today, 1));
   const [month, setMonth] = useState(mode === 'public' ? firstBookableMonth : today.slice(0, 7));
   const [showMonths, setShowMonths] = useState(false);
   const [pickerYear, setPickerYear] = useState(Number(month.slice(0, 4)));
+  const drag = useRef<{ start: string; end: string; pointerId: number } | null>(null);
+  const [dragEnd, setDragEnd] = useState<string | null>(null);
   const activeDate = mode === 'public' ? selectedDate ?? null : adminDate;
   const activeType = meetingType ?? 'online';
   const monthStart = `${month}-01`;
@@ -40,6 +43,7 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
   }, [firstWeekday, lastDay, month]);
   const selectedAllDayDates = mode === 'public' && bookingMode === 'all-day' && selectedDate
     ? meetUpDatesInRange(selectedDate, selectedEndDate ?? selectedDate) : [];
+  const draggedDates = drag.current && dragEnd ? meetUpDatesInRange(drag.current.start < dragEnd ? drag.current.start : dragEnd, drag.current.start > dragEnd ? drag.current.start : dragEnd) : [];
   const slots = activeDate && (mode === 'admin' || (meetingType && bookingMode === 'timed')) ? FIXED_SLOTS : [];
 
   useEffect(() => {
@@ -48,6 +52,31 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
       setPickerYear(Number(firstBookableMonth.slice(0, 4)));
     }
   }, [firstBookableMonth, mode, month]);
+
+  useEffect(() => {
+    function finish(event: PointerEvent) {
+      const current = drag.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      drag.current = null;
+      setDragEnd(null);
+      if (current.start === current.end) onDateClick?.(current.start);
+      else onDateRange?.(current.start, current.end);
+    }
+    function cancel() { drag.current = null; setDragEnd(null); }
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', cancel);
+    return () => { window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', cancel); };
+  }, [onDateClick, onDateRange]);
+
+  function moveDrag(event: React.PointerEvent) {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    const button = element?.closest<HTMLButtonElement>('button[data-calendar-date]');
+    if (button?.dataset.calendarDate && !button.disabled) {
+      drag.current.end = button.dataset.calendarDate;
+      setDragEnd(button.dataset.calendarDate);
+    }
+  }
 
   function monthAllowed(nextMonth: string) {
     return mode === 'public'
@@ -69,10 +98,9 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
 
   function dayAvailable(date: string) {
     if (mode === 'admin') return date >= today && [2, 3, 4, 5].includes(demoWeekday(date));
-    if (!meetingType || !isPublicDateAllowed(date, meetingType, today)) return false;
     return bookingMode === 'all-day'
-      ? isAllDayMeetUpAvailable(state, date, date, today)
-      : FIXED_SLOTS.some((time) => !isPublicSlotUnavailable(state, date, time, meetingType, today));
+      ? meetingType === 'meet-up' && isMultipleDaysDateAllowed(date, today) && isAllDayMeetUpAvailable(state, date, date, today)
+      : Boolean(meetingType && isPublicDateAllowed(date, meetingType, today) && FIXED_SLOTS.some((time) => !isPublicSlotUnavailable(state, date, time, meetingType, today)));
   }
 
   return (
@@ -119,16 +147,18 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
                 </button>;
               })}
             </div>
-          </div> : <div className="grid grid-cols-7 gap-1 text-center">
+          </div> : <div className="grid grid-cols-7 gap-1 text-center" onPointerMove={moveDrag}>
             {WEEKDAY_LABELS.map((day) => <span key={day} className="py-1 text-micro font-mono uppercase opacity-50">{day}</span>)}
             {cells.map((date, index) => {
               if (!date) return <span key={`empty-${index}`} />;
               const enabled = dayAvailable(date);
               const hasBusy = FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, activeType));
-              const selected = selectedAllDayDates.includes(date) || activeDate === date;
-              return <button key={date} type="button" disabled={!enabled} onClick={() => mode === 'public' ? onDateClick?.(date) : setAdminDate(date)}
+              const selected = draggedDates.length ? draggedDates.includes(date) : selectedAllDayDates.includes(date) || activeDate === date;
+              return <button key={date} type="button" data-calendar-date={date} disabled={!enabled}
+                onPointerDown={(event) => { if (mode === 'public' && bookingMode === 'all-day' && enabled) { drag.current = { start: date, end: date, pointerId: event.pointerId }; setDragEnd(date); } }}
+                onClick={(event) => { if (mode === 'admin') setAdminDate(date); else if (bookingMode !== 'all-day' || event.detail === 0) onDateClick?.(date); }}
                 aria-label={formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} aria-pressed={selected}
-                className={`relative mx-auto flex aspect-square w-full max-w-11 items-center justify-center rounded-xl text-caption transition-colors ${selected ? 'bg-space-sparkle text-white font-bold' : enabled ? 'hover:bg-space-sparkle/10 cursor-pointer' : 'opacity-30 cursor-not-allowed'}`}>
+                className={`relative mx-auto flex aspect-square w-full max-w-11 items-center justify-center rounded-xl text-caption transition-colors ${bookingMode === 'all-day' ? 'touch-none ' : ''}${selected ? 'bg-space-sparkle text-white font-bold' : enabled ? 'hover:bg-space-sparkle/10 cursor-pointer' : 'opacity-30 cursor-not-allowed'}`}>
                 {Number(date.slice(-2))}
                 {hasBusy && enabled && <span className={`absolute bottom-1 h-1 w-1 rounded-full ${selected ? 'bg-white' : 'bg-space-sparkle'}`} />}
               </button>;
@@ -139,22 +169,24 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
 
         <div className="border-t border-black/10 p-5 dark:border-white/10 lg:border-l lg:border-t-0 sm:p-6">
           <h3 className="text-body font-semibold">{activeDate ? formatDemoDate(activeDate, { weekday: 'long', month: 'long', day: 'numeric' }) : mode === 'public' ? 'Select a Schedule' : 'Select a date'}</h3>
-          <p className="mt-1 text-mini opacity-60">{mode === 'admin' ? 'Select a slot to block it for both meeting types.' : bookingMode === 'all-day' && meetingType === 'meet-up' ? 'Choose one meet-up day, or click a second day to extend your all-day request. See reminders on charges.' : 'Choose one preferred timeslot for your request. See reminders on charges.'}</p>
+          <p className="mt-1 text-mini opacity-60">{mode === 'admin' ? 'Select a slot to block it for both meeting types.' : bookingMode === 'all-day' && meetingType === 'meet-up' ? 'Click or drag to choose dates. Click another date to adjust the range, or click the start date to clear it.' : 'Choose one preferred timeslot for your request. See reminders on charges.'}</p>
           {mode === 'public' && bookingMode === 'all-day' && meetingType === 'meet-up' ? <div className="mt-5 rounded-xl border border-space-sparkle/20 p-4 text-caption">
-            {selectedDate && selectedEndDate ? <p><strong>All Day:</strong> {formatDemoDate(selectedDate)}{selectedEndDate !== selectedDate ? ` – ${formatDemoDate(selectedEndDate)}` : ''} · {selectedAllDayDates.length} meet-up day(s)</p> : <p>Choose an available Wednesday, Thursday, or Friday.</p>}
+            {selectedDate && selectedEndDate ? <p><strong>Multiple Days:</strong> {formatDemoDate(selectedDate)}{selectedEndDate !== selectedDate ? ` – ${formatDemoDate(selectedEndDate)}` : ''} · {selectedAllDayDates.length} day(s)</p> : <p>Choose any available day of the week.</p>}
             <p className="mt-2 text-mini opacity-65">The selected meet-up days and the next three working days after the last day are reserved.</p>
-            {selectedDate && <button type="button" onClick={() => onDateClick?.(null)} className="mt-3 text-space-sparkle underline">Clear dates</button>}
+            {selectedDate && <button type="button" onClick={() => onDateClick?.(null)} className="mt-3 rounded-xl border border-space-sparkle/30 px-3 py-2 font-semibold text-space-sparkle transition-colors hover:bg-space-sparkle/10 cursor-pointer">Clear Dates</button>}
           </div> : slots.length === 0 ? <p className="mt-7 rounded-xl border border-dashed border-black/15 p-5 text-center text-caption opacity-60 dark:border-white/15">{mode === 'public' && !meetingType ? 'Choose a meeting type above to see times.' : !activeDate ? mode === 'public' ? 'Choose a date to see available timeslots.' : 'Choose a date to see times.' : 'No times available on this date.'}</p> : <div className="mt-5 grid max-h-[350px] grid-cols-2 gap-2 overflow-y-auto pr-1 lg:grid-cols-1 xl:grid-cols-2">
-            {slots.map((time) => {
-              const taken = mode === 'public' ? isPublicSlotUnavailable(state, activeDate!, time, activeType, today) : isDemoSlotTaken(state, activeDate!, time, activeType);
-              const ownBlock = state.blocks.some((block) => block.date === activeDate && block.time === time);
+            {[...slots, ...(mode === 'public' && activeType === 'meet-up' ? ['all-day'] : [])].map((time) => {
+              const allDaySlot = time === 'all-day';
+              const taken = allDaySlot ? !isQuickAllDayAvailable(state, activeDate!, today) : mode === 'public' ? isPublicSlotUnavailable(state, activeDate!, time, activeType, today) : isDemoSlotTaken(state, activeDate!, time, activeType);
+              const ownBlock = !allDaySlot && state.blocks.some((block) => block.date === activeDate && block.time === time);
               const selectable = !taken || (mode === 'admin' && ownBlock);
               const selected = mode === 'public' && selectedTime === time;
+              const dimmedByAllDay = mode === 'public' && selectedTime === 'all-day' && !allDaySlot && !taken;
               const statusLabel = mode === 'public' ? 'Unavailable' : ownBlock ? 'Blocked' : 'Taken';
               return <button key={time} type="button" disabled={!selectable} onClick={() => onSlotClick(activeDate!, time)} aria-pressed={selected}
-                aria-label={`${formatDemoTime(time)}${taken ? ownBlock && mode === 'admin' ? ', blocked, click to unblock' : ', unavailable' : ', available'}`}
-                className={`rounded-xl border px-3 py-3 text-caption font-semibold transition-colors ${selected ? 'border-space-sparkle bg-space-sparkle text-white' : taken ? ownBlock && mode === 'admin' ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 cursor-pointer' : 'border-black/5 bg-black/5 opacity-35 cursor-not-allowed dark:border-white/5 dark:bg-white/5' : 'border-space-sparkle/30 text-space-sparkle hover:bg-space-sparkle/10 cursor-pointer'}`}>
-                {formatDemoTime(time)}{taken && <span className="block text-micro font-normal">{statusLabel}</span>}
+                aria-label={`${allDaySlot ? 'All Day' : formatDemoTime(time)}${taken ? ownBlock && mode === 'admin' ? ', blocked, click to unblock' : ', unavailable' : ', available'}`}
+                className={`rounded-xl border px-3 py-3 text-caption font-semibold transition-colors ${selected ? 'border-space-sparkle bg-space-sparkle text-white' : taken ? ownBlock && mode === 'admin' ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 cursor-pointer' : 'border-black/5 bg-black/5 opacity-35 cursor-not-allowed dark:border-white/5 dark:bg-white/5' : dimmedByAllDay ? 'border-black/10 bg-black/5 text-vintage-charcoal/45 hover:bg-space-sparkle/10 cursor-pointer dark:border-white/10 dark:bg-white/5 dark:text-bright-gray/45' : 'border-space-sparkle/30 text-space-sparkle hover:bg-space-sparkle/10 cursor-pointer'}`}>
+                {allDaySlot ? 'All Day' : formatDemoTime(time)}{taken && <span className="block text-micro font-normal">{statusLabel}</span>}
               </button>;
             })}
           </div>}

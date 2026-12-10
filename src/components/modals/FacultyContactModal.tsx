@@ -6,6 +6,7 @@ import { X, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { TextField } from '@/components/forms/form-fields';
 import { FacultyContacts } from '@/lib/forms/career.schema';
+import { hasInput, isEmailInputValid } from '@/lib/forms/modalValidation';
 
 interface FacultyContactModalProps {
   isOpen: boolean;
@@ -68,6 +69,11 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
     { key: 'guidanceOfficer', label: 'Guidance Officer' },
     { key: 'disciplineOfficer', label: 'Discipline Officer' },
   ];
+  const isSaveDisabled = sections.some(({ key }) => {
+    const contact = contacts[key];
+    return !hasInput(contact.name) || !hasInput(contact.contactNumber) ||
+      !hasInput(contact.landline) || !isEmailInputValid(contact.email);
+  });
 
   return (
     <AnimatePresence>
@@ -136,6 +142,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'name', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
                             name={`${section.key}-contact`}
@@ -145,6 +152,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'contactNumber', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
                             name={`${section.key}-landline`}
@@ -154,6 +162,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'landline', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
                             name={`${section.key}-email`}
@@ -163,6 +172,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'email', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                         </div>
                       </motion.div>
@@ -176,8 +186,9 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
               <Button
                 label="Save Contacts"
                 onClick={handleSave}
+                disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

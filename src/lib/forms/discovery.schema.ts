@@ -1,6 +1,6 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { z } from 'zod';
-import { DEMO_EVENT_TYPES, FIXED_SLOTS, isPublicDateAllowed, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
+import { DEMO_EVENT_TYPES, FIXED_SLOTS, isMultipleDaysDateAllowed, isPublicDateAllowed, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 export interface DiscoverySessionFormData {
   title: string;
@@ -88,12 +88,14 @@ export function isValidLocationUrl(value: string): boolean {
 }
 
 function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingType' | 'bookingMode' | 'date' | 'endDate' | 'startTime' | 'endTime'>): boolean {
-  if (!data.meetingType || !data.date || !isPublicDateAllowed(data.date, data.meetingType)) return false;
+  if (!data.meetingType || !data.date) return false;
   if (data.bookingMode === 'all-day') {
     return data.meetingType === 'meet-up' && Boolean(data.endDate &&
-      isPublicDateAllowed(data.endDate, 'meet-up') && data.endDate >= data.date &&
+      isMultipleDaysDateAllowed(data.date) && isMultipleDaysDateAllowed(data.endDate) && data.endDate >= data.date &&
       meetUpDatesInRange(data.date, data.endDate).length);
   }
+  if (!isPublicDateAllowed(data.date, data.meetingType)) return false;
+  if (data.startTime === 'all-day') return data.meetingType === 'meet-up' && !data.endTime;
   if (!data.startTime || !FIXED_SLOTS.includes(data.startTime as typeof FIXED_SLOTS[number])) return false;
   return data.endTime === timeFromMinutes(minutesFromTime(data.startTime) + DEMO_EVENT_TYPES[data.meetingType].duration);
 }

@@ -15,6 +15,7 @@ export interface InfoModalProps {
   
   // Legacy props
   icon?: React.ReactNode;
+  hideIcon?: boolean;
   title?: string;
   subtitle?: string;
   closeLabel?: string;
@@ -37,6 +38,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({
   isDarkMode,
   data,
   icon: legacyIcon,
+  hideIcon = false,
   title: legacyTitle,
   subtitle: legacySubtitle,
   closeLabel: legacyCloseLabel,
@@ -97,7 +99,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({
                 : 'bg-white/95'
             }`}>
               <div className="flex items-center gap-3">
-                {icon && <div className="text-space-sparkle">{icon}</div>}
+                {!hideIcon && icon && <div className="text-space-sparkle">{icon}</div>}
                 <div>
                   <h2 className="text-h2 font-sans font-bold tracking-tight lowercase">{title}</h2>
                   {subtitle && (
@@ -194,7 +196,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({
                 onClick={onConfirm || onClose}
                 disabled={isCloseDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

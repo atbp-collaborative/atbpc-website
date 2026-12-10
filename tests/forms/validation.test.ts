@@ -3,7 +3,8 @@ import { addDemoDays, isPublicDateAllowed, todayInManila } from '@/lib/calendar/
 import { careerSchema, CAREER_FORM_INITIAL_DATA, getRequiredDocumentFields, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
 import { discoverySchema, INITIAL_DISCOVERY_DATA, isClientDetailsValid, isDiscoveryFormComplete, isProjectDetailsValid } from '@/lib/forms/discovery.schema';
 import { partnerSchema, PARTNER_FORM_INITIAL_DATA, isPartnerFormDataValid } from '@/lib/forms/partner.schema';
-import { defaultProposalFormData, proposalSchema } from '@/lib/forms/proposal.schema';
+import { defaultProposalFormData, proposalSchema, isProposalAddressComplete, isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete } from '@/lib/forms/proposal.schema';
+import { hasInput, hasUploadedFile, isEmailInputValid, isFullAddressComplete } from '@/lib/forms/modalValidation';
 
 const address = {
   country: 'Philippines',
@@ -17,15 +18,35 @@ const person = { firstName: 'Alex', lastName: 'Santos', contactNo: '09171234567'
 const document = { name: 'test.pdf', type: 'application/pdf', size: 100, content: 'dGVzdA==' };
 const upload = new File(['test'], 'test.pdf', { type: 'application/pdf' });
 
+describe('modal field completion', () => {
+  it('checks every visible address field for Philippine and foreign addresses', () => {
+    expect(isFullAddressComplete(address)).toBe(true);
+    expect(isFullAddressComplete({ ...address, barangayCode: '' })).toBe(false);
+    const foreign = { ...address, country: 'Albania', regionName: 'Tirana', provinceName: 'Tirana', cityName: 'Tirana', barangayName: 'Central' };
+    expect(isFullAddressComplete(foreign)).toBe(true);
+    expect(isFullAddressComplete({ ...foreign, provinceName: '' })).toBe(false);
+  });
+
+  it('rejects blank text and malformed email input', () => {
+    expect(hasInput('  ')).toBe(false);
+    expect(isEmailInputValid('invalid')).toBe(false);
+    expect(isEmailInputValid('alex@example.com')).toBe(true);
+    expect(hasUploadedFile({})).toBe(false);
+    expect(hasUploadedFile(upload)).toBe(true);
+  });
+});
+
 function proposal() {
   return {
     ...defaultProposalFormData,
-    businessEntity: 'Business',
+    businessEntity: 'Business', businessName: 'Example Business', landline: '0212345678',
+    clientAddress: { ...address }, projectAddress: { ...address },
     principalDecisionMakers: [{ ...person }],
     authorizedRepresentatives: [{ ...person }],
     category: 'Shelter', typology: 'Tiny Living', projectType: 'New Structure',
     services: 'Comprehensive Services', scope: 'Comprehensive Design Services',
-    propertyAreaSize: '100', constructionBudget: '1M-3M',
+    propertyAreaType: 'tla', propertyAreaSize: '100', constructionBudget: '1M-3M', targetDate: '2027-01-01',
+    tctDocument: document, lotPlanDocument: document, dorDocument: document, hasProjectManager: 'No',
   };
 }
 
@@ -74,7 +95,7 @@ function discovery() {
 describe('proposal', () => {
   it('accepts a complete request', () => expect(proposalSchema.safeParse(proposal()).success).toBe(true));
 
-  it.each(['businessEntity', 'category', 'typology', 'projectType', 'services', 'scope', 'propertyAreaSize', 'constructionBudget'] as const)(
+  it.each(['businessEntity', 'businessName', 'landline', 'category', 'typology', 'projectType', 'propertyAreaType', 'propertyAreaSize', 'constructionBudget', 'targetDate', 'hasProjectManager'] as const)(
     'rejects missing %s', (field) => {
       expect(proposalSchema.safeParse({ ...proposal(), [field]: '' }).success).toBe(false);
     },
@@ -86,11 +107,48 @@ describe('proposal', () => {
   });
 
   it('accepts a private entity without an authorized representative', () => {
-    expect(proposalSchema.safeParse({ ...proposal(), businessEntity: 'Private Entity', authorizedRepresentatives: [] }).success).toBe(true);
+    const privateRequest = {
+      ...proposal(), businessEntity: 'Private Entity', businessName: '', landline: '',
+      authorizedRepresentatives: [{ email: 'stale-invalid-email' }],
+    };
+    expect(isProposalContactComplete(privateRequest)).toBe(true);
+    const result = proposalSchema.safeParse(privateRequest);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).not.toHaveProperty('businessName');
+      expect(result.data).not.toHaveProperty('landline');
+      expect(result.data).not.toHaveProperty('authorizedRepresentatives');
+    }
+    expect(isProposalContactComplete({ ...privateRequest, principalDecisionMakers: [{ ...person, email: '' }] })).toBe(false);
+    expect(isProposalContactComplete({ ...privateRequest, businessEntity: 'Business' })).toBe(false);
   });
 
   it('rejects invalid contact emails', () => {
     expect(proposalSchema.safeParse({ ...proposal(), principalDecisionMakers: [{ ...person, email: 'invalid' }] }).success).toBe(false);
+  });
+
+  it('requires every displayed address field and each added decision maker', () => {
+    expect(isProposalAddressComplete({ ...address, barangayCode: '' })).toBe(false);
+    expect(proposalSchema.safeParse({ ...proposal(), clientAddress: { ...address, addressLine: '' } }).success).toBe(false);
+    expect(proposalSchema.safeParse({ ...proposal(), projectAddress: { ...address, cityCode: '' } }).success).toBe(false);
+    expect(proposalSchema.safeParse({ ...proposal(), principalDecisionMakers: [person, { ...person, contactNo: '' }] }).success).toBe(false);
+  });
+
+  it('requires all documents and conditional declaration details', () => {
+    for (const field of ['tctDocument', 'lotPlanDocument', 'dorDocument'] as const) {
+      expect(proposalSchema.safeParse({ ...proposal(), [field]: undefined }).success).toBe(false);
+    }
+    expect(proposalSchema.safeParse({ ...proposal(), hasProjectManager: 'Yes', additionalInfo: '' }).success).toBe(false);
+    expect(proposalSchema.safeParse({ ...proposal(), hasProjectManager: 'Yes', additionalInfo: 'Jane Smith' }).success).toBe(true);
+  });
+
+  it('uses the same rules for page progression and submission', () => {
+    const complete = proposal();
+    expect([isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete].every(check => check(complete))).toBe(true);
+    expect(isProposalContactComplete({ ...complete, businessName: '' })).toBe(false);
+    expect(isProposalServicesComplete({ ...complete, typology: '' })).toBe(false);
+    expect(isProposalPropertyComplete({ ...complete, targetDate: '' })).toBe(false);
+    expect(isProposalAdditionalComplete({ ...complete, dorDocument: undefined })).toBe(false);
   });
 });
 
@@ -176,6 +234,18 @@ describe('discovery sessions', () => {
     expect(isDiscoveryFormComplete(allDay)).toBe(true);
     expect(discoverySchema.safeParse({ ...allDay, meetingType: 'online' }).success).toBe(false);
     expect(discoverySchema.safeParse({ ...allDay, endDate: addDemoDays(date, -1) }).success).toBe(false);
+    let weekend = date;
+    while (new Date(`${weekend}T00:00:00Z`).getUTCDay() !== 6) weekend = addDemoDays(weekend, 1);
+    expect(discoverySchema.safeParse({ ...allDay, date: weekend, endDate: addDemoDays(weekend, 1) }).success).toBe(true);
+  });
+
+  it('accepts Quick Meet-up All Day only for meet-ups', () => {
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
+    const allDay = { ...discovery(), meetingType: 'meet-up' as const, bookingMode: 'timed' as const,
+      date, startTime: 'all-day', endTime: '', venue: 'ATBP office', location: 'https://maps.example.com/place' };
+    expect(discoverySchema.safeParse(allDay).success).toBe(true);
+    expect(discoverySchema.safeParse({ ...allDay, meetingType: 'online' }).success).toBe(false);
   });
 
   it('rejects past dates and reversed time ranges', () => {

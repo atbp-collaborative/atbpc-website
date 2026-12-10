@@ -532,6 +532,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
       {/* Privacy Statement Modal */}
       <InfoModal
         isOpen={showPrivacyModal}
+        hideIcon
         onClose={() => setShowPrivacyModal(false)}
         onConfirm={() => {
           setPrivacyAcknowledged(true);

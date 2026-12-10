@@ -12,12 +12,13 @@ interface Props {
   selectedEndDate: string | null;
   selectedTime: string | null;
   onDateClick: (date: string | null) => void;
+  onDateRange: (start: string, end: string) => void;
   onSlotClick: (date: string, time: string) => void;
   selectionError: string;
   submitted: boolean;
 }
 
-export function CalendarPreview({ state, meetingType, bookingMode, selectedDate, selectedEndDate, selectedTime, onDateClick, onSlotClick, selectionError, submitted }: Props) {
+export function CalendarPreview({ state, meetingType, bookingMode, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange, onSlotClick, selectionError, submitted }: Props) {
   return (
     <div className="space-y-4 pb-6">
       {state ? (
@@ -30,6 +31,7 @@ export function CalendarPreview({ state, meetingType, bookingMode, selectedDate,
           selectedEndDate={selectedEndDate}
           selectedTime={selectedTime}
           onDateClick={onDateClick}
+          onDateRange={onDateRange}
           onSlotClick={onSlotClick}
         />
       ) : <p className="p-8 text-center text-caption opacity-60">Loading calendar…</p>}
