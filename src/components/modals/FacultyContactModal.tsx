@@ -7,6 +7,7 @@ import { Button } from '@/components/primitives/buttons/Button';
 import { TextField } from '@/components/forms/form-fields';
 import { FacultyContacts } from '@/lib/forms/career.schema';
 import { hasInput, isEmailInputValid } from '@/lib/forms/modalValidation';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface FacultyContactModalProps {
   isOpen: boolean;
@@ -48,7 +49,9 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
   }, [isOpen, onClose]);
 
   const handleSave = () => {
-    onSave(contacts);
+    onSave(Object.fromEntries(Object.entries(contacts).map(([key, contact]) => [key, {
+      ...contact, contactNumber: normalizePhone(contact.contactNumber), landline: normalizePhone(contact.landline),
+    }])) as FacultyContacts);
     onClose();
   };
 
@@ -71,8 +74,8 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
   ];
   const isSaveDisabled = sections.some(({ key }) => {
     const contact = contacts[key];
-    return !hasInput(contact.name) || !hasInput(contact.contactNumber) ||
-      !hasInput(contact.landline) || !isEmailInputValid(contact.email);
+    return !hasMinText(contact.name) || !isPhoneValid(contact.contactNumber) ||
+      !isPhoneValid(contact.landline) || !isEmailInputValid(contact.email);
   });
 
   return (
@@ -145,6 +148,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             required
                           />
                           <TextField
+                            type="tel"
                             name={`${section.key}-contact`}
                             label="Contact Number"
                             value={contacts[section.key].contactNumber}
@@ -155,6 +159,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             required
                           />
                           <TextField
+                            type="tel"
                             name={`${section.key}-landline`}
                             label="Landline"
                             value={contacts[section.key].landline}
@@ -165,6 +170,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             required
                           />
                           <TextField
+                            type="email"
                             name={`${section.key}-email`}
                             label="Email"
                             value={contacts[section.key].email}

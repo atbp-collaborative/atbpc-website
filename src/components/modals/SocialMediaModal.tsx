@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { TextField } from '@/components/forms/form-fields';
 import { hasInput } from '@/lib/forms/modalValidation';
+import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
 
 interface SocialMediaModalProps {
   isOpen: boolean;
@@ -52,7 +53,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
     onSave({ facebook, instagram, websiteLink });
     onClose();
   };
-  const isSaveDisabled = !hasInput(facebook) || !hasInput(instagram) || !hasInput(websiteLink);
+  const isSaveDisabled = !hasInput(facebook) || !isUrlOrHandle(facebook) || !hasInput(instagram) || !isUrlOrHandle(instagram) || !isHttpUrl(websiteLink);
 
   return (
     <AnimatePresence>
@@ -110,6 +111,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
                 required
               />
               <TextField
+                type="url"
                 name="websiteLink"
                 label="Website"
                 value={websiteLink}

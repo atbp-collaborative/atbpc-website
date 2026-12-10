@@ -6,8 +6,9 @@ import { X, Trash2, MapPin } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerAddress, isPartnerAddressValid } from '@/lib/forms/partner.schema';
-import { hasInput, isFullAddressComplete } from '@/lib/forms/modalValidation';
+import { isFullAddressComplete } from '@/lib/forms/modalValidation';
 import { AddressField, SelectField, TextField, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields';
+import { isHttpUrl, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface MultiAddressModalProps {
   isOpen: boolean;
@@ -67,12 +68,12 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
   };
 
   const handleSave = () => {
-    onSave(addresses);
+    onSave(addresses.map(address => ({ ...address, landline: normalizePhone(address.landline) })));
     onClose();
   };
 
   const isSaveDisabled = addresses.length === 0 || addresses.some(a =>
-    !isPartnerAddressValid(a) || !isFullAddressComplete(a) || !hasInput(a.landline) || !hasInput(a.mapLink)
+    !isPartnerAddressValid(a) || !isFullAddressComplete(a) || !isPhoneValid(a.landline) || !isHttpUrl(a.mapLink)
   );
 
   return (
@@ -146,6 +147,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <TextField
+                      type="tel"
                       name={`landline-${idx}`}
                       label="Landline"
                       value={address.landline}
@@ -156,6 +158,7 @@ export const MultiAddressModal: React.FC<MultiAddressModalProps> = ({
                       required
                     />
                     <TextField
+                      type="url"
                       name={`mapLink-${idx}`}
                       label="Map Link"
                       value={address.mapLink}

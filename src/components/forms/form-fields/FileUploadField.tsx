@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { FileText, Upload } from 'lucide-react';
 import { FileFieldConfig, FieldRenderProps } from './types';
 import { getFieldThemeStyles } from './fieldStyles';
+import { CATALOG_MAX_FILE_BYTES, STANDARD_MAX_FILE_BYTES, validateUpload } from '@/lib/forms/fileValidation';
 
 type FileUploadFieldProps = Omit<FileFieldConfig, 'type'> & { type?: FileFieldConfig['type'] } & FieldRenderProps<File | null>;
 
@@ -33,17 +34,11 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const isValidType = (file: File) => accept.split(',').some((part) => {
-    const allowed = part.trim().toLowerCase();
-    if (allowed.startsWith('.')) return file.name.toLowerCase().endsWith(allowed);
-    if (allowed.endsWith('/*')) return file.type.toLowerCase().startsWith(allowed.slice(0, -1));
-    return file.type.toLowerCase() === allowed;
-  });
-
-  const acceptFile = (file: File) => {
-    if (!isValidType(file)) {
+  const acceptFile = async (file: File) => {
+    const error = await validateUpload(file, accept, name === 'catalog' ? CATALOG_MAX_FILE_BYTES : STANDARD_MAX_FILE_BYTES);
+    if (error) {
       const labelText = typeof label === 'string' ? label : name;
-      alert(`Please upload a ${accept} file for ${labelText}.`);
+      alert(`${labelText}: ${error}`);
       return;
     }
     onChange(name, file);
@@ -62,7 +57,8 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
         type="file"
         ref={inputRef}
         onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) acceptFile(e.target.files[0]);
+          if (e.target.files && e.target.files.length > 0) void acceptFile(e.target.files[0]);
+          e.target.value = '';
         }}
         accept={accept}
         className="hidden"
@@ -73,7 +69,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) acceptFile(e.dataTransfer.files[0]);
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) void acceptFile(e.dataTransfer.files[0]);
         }}
         onClick={() => inputRef.current?.click()}
         className={`${
@@ -96,7 +92,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           <div className={`flex items-center ${isCompact ? 'gap-2 w-full' : 'flex-col space-y-1 w-full'}`}>
             <Upload size={14} className={`shrink-0 opacity-70 ${!isCompact && 'mx-auto'}`} />
             <p className={`${isCompact ? 'text-caption truncate' : 'text-micro font-archivo leading-tight'} font-medium opacity-80`}>
-              {dropHint} {typeHint && <span className={`${isCompact ? 'inline' : 'block'} opacity-60 ${isCompact ? '' : 'text-micro font-archivo'}`}>{typeHint}</span>}
+              {dropHint} <span className={`${isCompact ? 'inline' : 'block'} opacity-60 ${isCompact ? '' : 'text-micro font-archivo'}`}>{typeHint || '(PDF only)'} · max {name === 'catalog' ? '100' : '5'} MB</span>
             </p>
           </div>
         )}

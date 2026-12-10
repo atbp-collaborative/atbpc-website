@@ -8,7 +8,7 @@ export function usePersistentForm<T>(key: string, initialValue: T) {
     try {
       const item = window.localStorage.getItem(key);
       if (item) {
-        setState(JSON.parse(item));
+        setState({ ...initialValue, ...JSON.parse(item) });
       }
     } catch (error) {
       console.warn('Error reading localStorage', error);
@@ -21,7 +21,15 @@ export function usePersistentForm<T>(key: string, initialValue: T) {
       setState((prevState) => {
         const valueToStore = value instanceof Function ? value(prevState) : value;
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(key, JSON.stringify(valueToStore));
+          // File contents can exceed localStorage's quota even when the file
+          // meets the upload limit. Keep them in the live form state only.
+          window.localStorage.setItem(key, JSON.stringify(valueToStore, (field, current) => {
+            if (field === 'attachments') return [];
+            if (typeof File !== 'undefined' && current instanceof File) return undefined;
+            if (current && typeof current === 'object' && 'content' in current &&
+                typeof current.content === 'string' && current.content.startsWith('data:')) return undefined;
+            return current;
+          }));
         }
         return valueToStore;
       });

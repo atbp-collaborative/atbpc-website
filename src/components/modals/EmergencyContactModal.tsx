@@ -9,6 +9,7 @@ import { TextField } from '@/components/forms/form-fields';
 import { AddressField } from '@/components/forms/form-fields/AddressField';
 import { PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { isAddressComplete } from '@/lib/forms/career.schema';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface EmergencyContactModalProps {
   isOpen: boolean;
@@ -86,16 +87,16 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
   const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isFullAddressComplete(address);
 
   const isSaveDisabled = 
-    !name.trim() || 
-    !relationship.trim() || 
-    !number.trim() || 
-    !hasInput(landline) ||
+    !hasMinText(name) ||
+    !hasMinText(relationship) ||
+    !isPhoneValid(number) ||
+    !isPhoneValid(landline) ||
     !isEmailValid || 
     !isAddressValid;
 
   const handleSave = () => {
     const finalAddress = sameAsApplicant ? (applicantAddress || EMPTY_PH_ADDRESS) : address;
-    onSave(name, relationship, number, landline, email, sameAsApplicant, finalAddress);
+    onSave(name, relationship, normalizePhone(number), normalizePhone(landline), email, sameAsApplicant, finalAddress);
     onClose();
   };
 
@@ -155,6 +156,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 required
               />
               <TextField
+                type="tel"
                 name="emergency-number"
                 label="Phone Number"
                 value={number}
@@ -165,6 +167,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 required
               />
               <TextField
+                type="tel"
                 name="emergency-landline"
                 label="Landline"
                 value={landline}
@@ -175,6 +178,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 required
               />
               <TextField
+                type="email"
                 name="emergency-email"
                 label="Email"
                 value={email}

@@ -17,6 +17,7 @@ import { EmergencyContactModal } from '@/components/modals/EmergencyContactModal
 import { DocumentsModal } from '@/components/modals/DocumentsModal';
 import { FacultyContactModal } from '@/components/modals/FacultyContactModal';
 import { Role, RoleTrack } from '@/types';
+import { isHttpUrl, isPhoneValid, isUrlOrHandle, normalizePhone } from '@/lib/forms/inputValidation';
 import {
   getPublicRolesFromSupabase,
   DEPARTMENT_FRONTEND_LABELS,
@@ -241,6 +242,10 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
   const isFormValid =
     requiredFields.every((field) => Boolean(String(formData[field] ?? '').trim())) &&
     isEmailValid &&
+    isPhoneValid(formData.contactNumber) &&
+    (formType === 'apprenticeship' || (isHttpUrl(formData.portfolioLink) && isHttpUrl(formData.coverVideoLink))) &&
+    (formType !== 'apprenticeship' || ((!formData.portfolioLink.trim() || isHttpUrl(formData.portfolioLink)) && (!formData.coverVideoLink.trim() || isHttpUrl(formData.coverVideoLink)))) &&
+    isUrlOrHandle(formData.facebook) && isUrlOrHandle(formData.instagram) &&
     isApplicantAddressValid &&
     isEmergencyValid &&
     isDocumentsComplete();
@@ -251,7 +256,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
     if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     try {
-      saveIntakeRecord('application', { ...formData, formType });
+      saveIntakeRecord('application', { ...formData, contactNumber: normalizePhone(formData.contactNumber), formType });
       setIsSubmitted(true);
     } catch (error) {
       console.error('Could not save application locally', error);

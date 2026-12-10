@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDemoDays, demoWeekday, formatDemoDate, isPublicDateAllowed, todayInManila } from '../../src/lib/calendar/calendar-demo';
+import { PDFDocument } from 'pdf-lib';
 
 test.describe('public intake forms', () => {
   const guardedForms = [
@@ -63,6 +64,7 @@ test.describe('public intake forms', () => {
     ]) {
       await page.goto(form.path);
       await page.getByRole('button', { name: form.trigger, exact: true }).click();
+      await expect(page.getByRole('heading', { name: /^(Business Registrations|Documents|Documents & Licenses)$/ })).toBeVisible();
       const save = page.getByRole('button', { name: form.save, exact: true });
       await expect(save).toBeDisabled();
       await expect(save).toHaveCSS('border-radius', '12px');
@@ -466,9 +468,13 @@ test.describe('public intake forms', () => {
     expect(Math.abs(backPosition.width - submitWidth)).toBeLessThan(1);
     expect(Math.abs(backPosition.left - backPosition.footerLeft)).toBeLessThan(1);
     const uploads = page.locator('input[type="file"]');
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const pdfBytes = Buffer.from(await pdf.save());
     for (let index = 1; index <= 3; index += 1) {
-      await uploads.nth(index).setInputFiles({ name: `document-${index}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+      await uploads.nth(index).setInputFiles({ name: `document-${index}.pdf`, mimeType: 'application/pdf', buffer: pdfBytes });
     }
+    expect(await page.evaluate(() => localStorage.getItem('proposal-form')?.includes('data:application/pdf'))).toBe(false);
     await expect(submit).toBeEnabled();
     await submit.click();
     await expect(page.getByRole('heading', { name: 'Proposal Submitted Successfully' })).toBeVisible();

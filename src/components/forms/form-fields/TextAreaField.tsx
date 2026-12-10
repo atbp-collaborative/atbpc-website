@@ -1,6 +1,7 @@
 import React from 'react';
 import { TextAreaFieldConfig, FieldRenderProps } from './types';
 import { getFieldThemeStyles } from './fieldStyles';
+import { MAX_TEXT_WORDS, wordCount } from '@/lib/forms/inputValidation';
 
 type TextAreaFieldProps = Omit<TextAreaFieldConfig, 'type'> & { type?: TextAreaFieldConfig['type'] } & FieldRenderProps<string>;
 
@@ -35,7 +36,8 @@ export const TextAreaField: React.FC<TextAreaFieldProps> = ({
             name={name}
             required={required}
             value={value}
-            onChange={(e) => onChange(name, e.target.value)}
+            onChange={(e) => { if (wordCount(e.target.value) <= MAX_TEXT_WORDS) onChange(name, e.target.value); }}
+            minLength={3}
             placeholder={placeholder}
             className="w-full h-full bg-transparent text-micro leading-tight outline-none resize-none placeholder-inherit"
           />
@@ -55,7 +57,8 @@ export const TextAreaField: React.FC<TextAreaFieldProps> = ({
         name={name}
         required={required}
         value={value}
-        onChange={(e) => onChange(name, e.target.value)}
+        onChange={(e) => { if (wordCount(e.target.value) <= MAX_TEXT_WORDS) onChange(name, e.target.value); }}
+        minLength={3}
         placeholder={placeholder}
         rows={rows}
         className={textareaClass}

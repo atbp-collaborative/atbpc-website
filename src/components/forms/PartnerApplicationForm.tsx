@@ -28,6 +28,7 @@ import {
 } from '@/lib/forms/partner.schema';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { saveIntakeRecord } from '@/lib/admin/intake-local';
+import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
 
 export interface PartnerApplicationFormProps {
   variant: PartnerFormVariant;
@@ -121,7 +122,9 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
       );
   const isSocialAccomplished = isPartnerSocialValid(formData);
 
-  const isFormValid = isPartnerFormDataValid(formData, variant);
+  const isFormValid = isPartnerFormDataValid(formData, variant) &&
+    isUrlOrHandle(formData.facebook) && isUrlOrHandle(formData.instagram) &&
+    (!formData.websiteLink.trim() || isHttpUrl(formData.websiteLink));
 
   const canSubmit = isFormValid && conditionsAcknowledged;
 

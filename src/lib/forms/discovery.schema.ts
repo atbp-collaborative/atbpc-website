@@ -1,6 +1,7 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { z } from 'zod';
 import { DEMO_EVENT_TYPES, FIXED_SLOTS, isMultipleDaysDateAllowed, isPublicDateAllowed, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
+import { hasMinText, hasOptionalMinText, isHttpUrl, isPhoneValid } from './inputValidation';
 
 export interface DiscoverySessionFormData {
   title: string;
@@ -71,7 +72,9 @@ const addressSchema = z.object({
 
 export function isAddressValid(address?: PhAddress | null): boolean {
   if (!address?.country?.trim()) return false;
-  const hasCity = Boolean(address.cityCode?.trim() || address.cityName?.trim());
+  if (!hasOptionalMinText(address.addressLine)) return false;
+  if (address.country !== 'Philippines' && ![address.regionName, address.provinceName, address.barangayName].every(hasOptionalMinText)) return false;
+  const hasCity = Boolean(address.cityCode?.trim() || hasMinText(address.cityName));
   if (!hasCity) return false;
   if (address.country !== 'Philippines') return true;
   return Boolean((address.regionCode?.trim() || address.regionName?.trim()) &&
@@ -79,12 +82,7 @@ export function isAddressValid(address?: PhAddress | null): boolean {
 }
 
 export function isValidLocationUrl(value: string): boolean {
-  try {
-    const url = new URL(value.trim());
-    return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
+  return isHttpUrl(value);
 }
 
 function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingType' | 'bookingMode' | 'date' | 'endDate' | 'startTime' | 'endTime'>): boolean {
@@ -106,12 +104,12 @@ export const discoverySchema = z.object({
   lastName: z.string().min(1, "Last Name is required"),
   title: z.string().optional(),
   email: z.string().email("Invalid email address"),
-  contactNumber: z.string().min(1, "Contact Number is required"),
+  contactNumber: z.string().refine(isPhoneValid, 'Enter a valid contact number'),
   address: addressSchema,
   clientAddress: addressSchema,
   meetingType: z.enum(['meet-up', 'online', '']),
   bookingMode: z.enum(['timed', 'all-day']),
-  venue: z.string().optional(),
+  venue: z.string().refine(hasOptionalMinText, 'Venue must be at least 3 characters').optional(),
   location: z.string().optional(),
   date: z.string().min(1, 'Date is required'),
   endDate: z.string().optional(),
@@ -136,7 +134,7 @@ export const discoverySchema = z.object({
   } else if (data.meetingType === 'meet-up') {
     const ven = typeof data.venue === 'string' ? data.venue.trim() : '';
     const loc = data.location?.trim() || '';
-    if (!ven) {
+    if (!hasMinText(ven)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Venue is required for meet-up", path: ['venue'] });
     }
     if (!isValidLocationUrl(loc)) {
@@ -155,7 +153,7 @@ export function isClientDetailsValid(data: DiscoverySessionFormData): boolean {
   const contactNumber = typeof data.contactNumber === 'string' ? data.contactNumber.trim() : '';
   const email = typeof data.email === 'string' ? data.email.trim() : '';
 
-  if (!firstName || !lastName || !contactNumber || !email) return false;
+  if (!firstName || !lastName || !isPhoneValid(contactNumber) || !email) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email) && isAddressValid(data.clientAddress);
 }
@@ -174,7 +172,7 @@ export function isVenueDetailsValid(data: DiscoverySessionFormData): boolean {
   if (!data) return false;
   const ven = typeof data.venue === 'string' ? data.venue.trim() : '';
   const loc = typeof data.location === 'string' ? data.location.trim() : '';
-  return Boolean(ven && isValidLocationUrl(loc));
+  return Boolean(hasMinText(ven) && isValidLocationUrl(loc));
 }
 
 export function isDiscoveryFormComplete(data: DiscoverySessionFormData): boolean {

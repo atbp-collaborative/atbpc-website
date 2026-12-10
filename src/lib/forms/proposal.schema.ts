@@ -1,21 +1,23 @@
 import { z } from 'zod';
 import { EMPTY_PH_ADDRESS, PhAddress } from '@/components/forms/form-fields/types';
+import { hasMinText, isPhoneValid, isTextAreaValid, normalizePhone } from './inputValidation';
+import { MAX_PROPOSAL_ATTACHMENTS, STANDARD_MAX_FILE_BYTES } from './fileValidation';
 
 const filled = (value?: string | null) => Boolean(value?.trim());
 
 export function isProposalAddressComplete(address?: PhAddress | null): boolean {
-  if (!address || !filled(address.country) || !filled(address.addressLine)) return false;
+  if (!address || !filled(address.country) || !hasMinText(address.addressLine)) return false;
   if (address.country === 'Philippines') {
     return [address.regionCode, address.provinceCode, address.cityCode, address.barangayCode].every(filled);
   }
-  return [address.regionName, address.provinceName, address.cityName, address.barangayName].every(filled);
+  return [address.regionName, address.provinceName, address.cityName, address.barangayName].every(hasMinText);
 }
 
 const addressSchema = z.custom<PhAddress>((value) => isProposalAddressComplete(value as PhAddress), 'Complete every address field');
 const documentSchema = z.object({
   name: z.string().min(1),
   type: z.string(),
-  size: z.number(),
+  size: z.number().max(STANDARD_MAX_FILE_BYTES),
   content: z.string().min(1),
 });
 
@@ -24,7 +26,7 @@ export const personSchema = z.object({
   middleName: z.string().optional(),
   lastName: z.string().trim().min(1, 'Last name is required'),
   title: z.string().optional(),
-  contactNo: z.string().trim().min(1, 'Contact number is required'),
+  contactNo: z.string().refine(isPhoneValid, 'Enter a valid contact number').transform(normalizePhone),
   email: z.string().email('Valid email is required'),
 });
 
@@ -38,8 +40,8 @@ const contactSchema = z.discriminatedUnion('businessEntity', [
   z.object({
     ...contactFields,
     businessEntity: z.literal('Business'),
-    businessName: z.string().trim().min(1, 'Business name is required'),
-    landline: z.string().trim().min(1, 'Landline number is required'),
+    businessName: z.string().refine(hasMinText, 'Business name must be at least 3 characters'),
+    landline: z.string().refine(isPhoneValid, 'Enter a valid landline number').transform(normalizePhone),
     authorizedRepresentatives: z.array(personSchema).min(1, 'Authorized representative is required for a business entity').max(1),
   }),
 ]);
@@ -70,20 +72,20 @@ const additionalSchema = z.object({
   attachments: z.array(z.object({
     name: z.string(),
     type: z.string(),
-    size: z.number(),
+    size: z.number().max(STANDARD_MAX_FILE_BYTES),
     content: z.string() // base64
-  })).optional(),
+  })).max(MAX_PROPOSAL_ATTACHMENTS).optional(),
   
-  superstitions: z.string().optional(),
+  superstitions: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 
   tctDocument: documentSchema,
   lotPlanDocument: documentSchema,
   dorDocument: documentSchema,
 
   hasProjectManager: z.string().min(1, 'Project manager declaration is required'),
-  additionalInfo: z.string().optional(),
+  additionalInfo: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 }).superRefine((data, ctx) => {
-  if (data.hasProjectManager === 'Yes' && !filled(data.additionalInfo)) {
+  if (data.hasProjectManager === 'Yes' && !isTextAreaValid(data.additionalInfo, true)) {
     ctx.addIssue({ code: 'custom', message: 'Project manager or builder details are required', path: ['additionalInfo'] });
   }
 });

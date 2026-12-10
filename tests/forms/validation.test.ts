@@ -5,6 +5,9 @@ import { discoverySchema, INITIAL_DISCOVERY_DATA, isClientDetailsValid, isDiscov
 import { partnerSchema, PARTNER_FORM_INITIAL_DATA, isPartnerFormDataValid } from '@/lib/forms/partner.schema';
 import { defaultProposalFormData, proposalSchema, isProposalAddressComplete, isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete } from '@/lib/forms/proposal.schema';
 import { hasInput, hasUploadedFile, isEmailInputValid, isFullAddressComplete } from '@/lib/forms/modalValidation';
+import { isHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle, normalizePhone } from '@/lib/forms/inputValidation';
+import { CATALOG_MAX_FILE_BYTES, STANDARD_MAX_FILE_BYTES, validateUpload } from '@/lib/forms/fileValidation';
+import { PDFDocument } from 'pdf-lib';
 
 const address = {
   country: 'Philippines',
@@ -33,6 +36,33 @@ describe('modal field completion', () => {
     expect(isEmailInputValid('alex@example.com')).toBe(true);
     expect(hasUploadedFile({})).toBe(false);
     expect(hasUploadedFile(upload)).toBe(true);
+  });
+});
+
+describe('shared intake rules', () => {
+  it('normalizes mobile and landline inputs with the default +63 code', () => {
+    expect(normalizePhone('0917 123 4567')).toBe('+639171234567');
+    expect(normalizePhone('(02) 8123-4567')).toBe('+63281234567');
+    expect(normalizePhone('+44 20 7946 0958')).toBe('+442079460958');
+    expect(isPhoneValid('phone 0917 123 4567')).toBe(false);
+  });
+
+  it('requires actual URLs for link fields while allowing social handles', () => {
+    expect(isHttpUrl('https://example.com/portfolio')).toBe(true);
+    expect(isHttpUrl('@atbpc')).toBe(false);
+    expect(isUrlOrHandle('@atbpc')).toBe(true);
+    expect(isTextAreaValid('Hi', true)).toBe(false);
+    expect(isTextAreaValid('one '.repeat(201), true)).toBe(false);
+  });
+
+  it('accepts a valid PDF and rejects oversized and invalid PDFs', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const valid = new File([Buffer.from(await pdf.save())], 'sample.pdf', { type: 'application/pdf' });
+    expect(await validateUpload(valid, '.pdf')).toBeNull();
+    expect(await validateUpload(new File(['not a pdf'], 'sample.pdf', { type: 'application/pdf' }), '.pdf')).toMatch(/valid PDF/);
+    expect(await validateUpload(new File([new Uint8Array(STANDARD_MAX_FILE_BYTES + 1)], 'large.pdf', { type: 'application/pdf' }), '.pdf')).toMatch(/5 MB/);
+    expect(CATALOG_MAX_FILE_BYTES).toBe(100 * 1024 * 1024);
   });
 });
 

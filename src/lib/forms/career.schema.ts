@@ -4,6 +4,7 @@ import {
   EMPTY_PH_ADDRESS,
 } from "@/components/forms/form-fields/types";
 import { z } from "zod";
+import { hasMinText, hasOptionalMinText, isHttpUrl, isOptionalHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle } from './inputValidation';
 
 export interface FacultyContactInfo {
   name: string;
@@ -84,19 +85,17 @@ const UPLOAD_ROW: FieldConfig[] = [
     typeHint: "(PDF Only)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "portfolioLink",
     label: "Portfolio",
     required: true,
-    variant: "compact",
     placeholder: "Paste Here Link to Flipbook. (Sorry No PDF)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "coverVideoLink",
     label: "Cover Video",
     required: true,
-    variant: "compact",
     placeholder: "Paste Here Link to Cover Video",
   },
 ];
@@ -162,7 +161,7 @@ const RIGHT_COLUMN_ROWS: FieldConfig[][] = [
   [{ type: "address", name: "applicantAddress", label: "", dense: true, required: true }],
   [
     {
-      type: "text",
+      type: "tel",
       name: "contactNumber",
       label: "Contact Number",
       required: true,
@@ -253,17 +252,15 @@ const APPRENTICESHIP_UPLOAD_ROW: FieldConfig[] = [
     typeHint: "(PDF Only)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "portfolioLink",
     label: "Portfolio",
-    variant: "compact",
     placeholder: "Paste Here Link to Flipbook. (Sorry No PDF)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "coverVideoLink",
     label: "Cover Video",
-    variant: "compact",
     placeholder: "Paste Here Link to Cover Video",
   },
 ];
@@ -402,11 +399,13 @@ export function getMissingAddressFields(address?: PhAddress | null): string[] {
   if (!address) return ["country", "city"];
   const missing: string[] = [];
   if (!address.country?.trim()) missing.push("country");
+  if (!hasOptionalMinText(address.addressLine)) missing.push('address line');
   if (address.country === "Philippines") {
     if (!address.regionCode?.trim() && !address.regionName?.trim()) missing.push("region");
     if (!address.provinceCode?.trim() && !address.provinceName?.trim()) missing.push("province");
   }
-  if (!address.cityCode?.trim() && !address.cityName?.trim()) missing.push("city");
+  if (!address.cityCode?.trim() && !hasMinText(address.cityName)) missing.push("city");
+  if (address.country !== 'Philippines' && [address.regionName, address.provinceName, address.barangayName].some(value => !hasOptionalMinText(value))) missing.push('address text');
   return missing;
 }
 
@@ -420,8 +419,9 @@ export function isEmergencyContactComplete(
 ): boolean {
   if (!contact) return false;
   if (!contact.name?.trim()) return false;
-  if (!contact.relationship?.trim()) return false;
-  if (!contact.number?.trim()) return false;
+  if (!hasMinText(contact.relationship)) return false;
+  if (!isPhoneValid(contact.number)) return false;
+  if (contact.landline?.trim() && !isPhoneValid(contact.landline)) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (contact.email?.trim() && !emailRegex.test(contact.email.trim())) return false;
 
@@ -429,14 +429,21 @@ export function isEmergencyContactComplete(
   return isAddressComplete(effectiveAddress);
 }
 
+const facultyContactSchema = z.object({
+  name: z.string().refine(hasOptionalMinText, 'Name must be at least 3 characters').optional(),
+  contactNumber: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid contact number').optional(),
+  landline: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid landline').optional(),
+  email: z.string().refine(value => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email').optional(),
+});
+
 export const careerSchema = z.object({
   formType: z.enum(["internship", "apprenticeship", "studioRegulars"]).optional(),
   department: z.string().min(1, "Department is required"),
   structure: z.string().min(1, "Structure is required"),
-  jobDescription: z.string().optional(),
+  jobDescription: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
   resumeFile: z.any().optional().nullable(),
-  portfolioLink: z.string().optional(),
-  coverVideoLink: z.string().optional(),
+  portfolioLink: z.string().refine(isOptionalHttpUrl, 'Enter a valid portfolio URL').optional(),
+  coverVideoLink: z.string().refine(isOptionalHttpUrl, 'Enter a valid cover video URL').optional(),
   firstName: z.string().min(1, "First Name is required"),
   pseudonym: z.string().optional(),
   middleName: z.string().optional(),
@@ -470,15 +477,15 @@ export const careerSchema = z.object({
   }, {
     message: "Complete the required address fields for the selected country",
   }),
-  contactNumber: z.string().min(1, "Contact Number is required"),
+  contactNumber: z.string().refine(isPhoneValid, 'Enter a valid contact number'),
   email: z.string().email("Invalid email address"),
-  facebook: z.string().optional(),
-  instagram: z.string().optional(),
+  facebook: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
+  instagram: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
   emergencyContactPerson: z.object({
-    name: z.string().min(1, "Emergency Contact Name is required"),
-    relationship: z.string().min(1, "Relationship is required"),
-    number: z.string().min(1, "Phone Number is required"),
-    landline: z.string().optional(),
+    name: z.string().refine(hasMinText, 'Emergency contact name must be at least 3 characters'),
+    relationship: z.string().refine(hasMinText, 'Relationship must be at least 3 characters'),
+    number: z.string().refine(isPhoneValid, 'Enter a valid phone number'),
+    landline: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid landline number').optional(),
     email: z.string().refine((value) => !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()), "Invalid Emergency Contact Email"),
     sameAsApplicant: z.boolean().optional(),
     address: z.any().optional(),
@@ -495,42 +502,17 @@ export const careerSchema = z.object({
   validIdFile: z.any().optional().nullable(),
   tinIdFile: z.any().optional().nullable(),
   facultyContacts: z.object({
-    dean: z.object({
-      name: z.string().optional(),
-      contactNumber: z.string().optional(),
-      email: z.string().optional(),
-      landline: z.string().optional(),
-    }),
-    chairperson: z.object({
-      name: z.string().optional(),
-      contactNumber: z.string().optional(),
-      email: z.string().optional(),
-      landline: z.string().optional(),
-    }),
-    ojtInstructor: z.object({
-      name: z.string().optional(),
-      contactNumber: z.string().optional(),
-      email: z.string().optional(),
-      landline: z.string().optional(),
-    }),
-    guidanceOfficer: z.object({
-      name: z.string().optional(),
-      contactNumber: z.string().optional(),
-      email: z.string().optional(),
-      landline: z.string().optional(),
-    }),
-    disciplineOfficer: z.object({
-      name: z.string().optional(),
-      contactNumber: z.string().optional(),
-      email: z.string().optional(),
-      landline: z.string().optional(),
-    }),
+    dean: facultyContactSchema,
+    chairperson: facultyContactSchema,
+    ojtInstructor: facultyContactSchema,
+    guidanceOfficer: facultyContactSchema,
+    disciplineOfficer: facultyContactSchema,
   }).optional(),
 }).superRefine((data, context) => {
   const formType = data.formType || "internship";
   if (formType !== "apprenticeship") {
     for (const field of ["pseudonym", "pronoun", "portfolioLink", "coverVideoLink"] as const) {
-      if (!data[field]?.trim()) {
+      if (!(field === 'portfolioLink' || field === 'coverVideoLink' ? isHttpUrl(data[field]) : data[field]?.trim())) {
         context.addIssue({ code: "custom", path: [field], message: `${field} is required` });
       }
     }

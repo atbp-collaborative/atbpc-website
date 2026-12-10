@@ -6,8 +6,8 @@ import { X, Trash2, Phone } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerContact, isPartnerContactValid } from '@/lib/forms/partner.schema';
-import { hasInput } from '@/lib/forms/modalValidation';
 import { TextField } from '@/components/forms/form-fields';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface MultiContactModalProps {
   isOpen: boolean;
@@ -61,11 +61,11 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
   };
 
   const handleSave = () => {
-    onSave(contacts);
+    onSave(contacts.map(contact => ({ ...contact, number: normalizePhone(contact.number) })));
     onClose();
   };
 
-  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c) || !hasInput(c.description));
+  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c) || !hasMinText(c.description));
 
   return (
     <AnimatePresence>
@@ -106,8 +106,8 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                 <div key={idx} className="flex gap-4 items-start relative">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
                     <TextField
+                      type="tel"
                       name={`contact-${idx}`}
-                      type="text"
                       label="Contact Number"
                       required
                       value={contactObj.number}

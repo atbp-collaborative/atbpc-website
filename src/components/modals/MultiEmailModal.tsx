@@ -6,8 +6,8 @@ import { X, Trash2, Mail } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerEmail, isPartnerEmailValid } from '@/lib/forms/partner.schema';
-import { hasInput } from '@/lib/forms/modalValidation';
 import { TextField } from '@/components/forms/form-fields';
+import { hasMinText } from '@/lib/forms/inputValidation';
 
 interface MultiEmailModalProps {
   isOpen: boolean;
@@ -65,7 +65,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
     onClose();
   };
 
-  const isSaveDisabled = emails.length === 0 || emails.some(e => !isPartnerEmailValid(e) || !hasInput(e.description));
+  const isSaveDisabled = emails.length === 0 || emails.some(e => !isPartnerEmailValid(e) || !hasMinText(e.description));
 
   return (
     <AnimatePresence>

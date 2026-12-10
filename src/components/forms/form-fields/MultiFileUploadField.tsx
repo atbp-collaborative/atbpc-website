@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, File as FileIcon } from 'lucide-react';
 import { getFieldThemeStyles } from './fieldStyles';
+import { MAX_PROPOSAL_ATTACHMENTS, validateUpload } from '@/lib/forms/fileValidation';
 
 interface Base64File {
   name: string;
@@ -34,15 +35,18 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const processFiles = async (files: FileList | null) => {
-    if (!files) return;
+  const processFiles = async (files: File[]) => {
+    if (!files.length) return;
+    if (value.length + files.length > MAX_PROPOSAL_ATTACHMENTS) {
+      alert(`Upload up to ${MAX_PROPOSAL_ATTACHMENTS} attachments.`);
+      return;
+    }
     
     const newFiles: Base64File[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      // Only process if it matches accept (very basic check)
-      if (accept.includes('pdf') && file.type !== 'application/pdf') {
-        alert(`Please upload only PDF files.`);
+    for (const file of files) {
+      const error = await validateUpload(file, accept);
+      if (error) {
+        alert(error);
         continue;
       }
 
@@ -79,7 +83,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         <label className={styles.label}>
           <span className="flex flex-col sm:flex-row sm:items-baseline">
             <span>{label}</span>
-            {note && <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note}</span>}
+            <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note || 'PDF only'} · max 3 files, 5 MB each</span>
           </span>
         </label>
       )}
@@ -90,7 +94,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         }`}
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setIsDragging(false); processFiles(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); setIsDragging(false); void processFiles(Array.from(e.dataTransfer.files)); }}
         onClick={() => inputRef.current?.click()}
       >
         <Upload className="opacity-50 mb-2" size={24} />
@@ -100,7 +104,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
       <input
         type="file"
         ref={inputRef}
-        onChange={(e) => processFiles(e.target.files)}
+        onChange={(e) => { void processFiles(Array.from(e.target.files || [])); e.target.value = ''; }}
         accept={accept}
         multiple
         className="hidden"

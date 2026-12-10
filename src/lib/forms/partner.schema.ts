@@ -1,6 +1,7 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { isAddressComplete } from '@/lib/forms/career.schema';
 import { z } from 'zod';
+import { hasMinText, hasOptionalMinText, isHttpUrl, isOptionalHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle } from './inputValidation';
 
 export type PartnerFormVariant = 'supplier' | 'builder' | 'consultant';
 
@@ -167,11 +168,11 @@ export type PartnerFormData = typeof PARTNER_FORM_INITIAL_DATA;
 
 export const partnerSchema = z.object({
   variant: z.enum(['supplier', 'builder', 'consultant']),
-  companyName: z.string().min(1, "Company Name is required"),
+  companyName: z.string().refine(hasMinText, 'Company name must be at least 3 characters'),
   category: z.string().optional(),
-  message: z.string().min(1, "Message of Intent is required"),
+  message: z.string().refine(value => isTextAreaValid(value, true), 'Use 3 or more characters and at most 200 words'),
   specialty: z.string().optional(),
-  licenseLink: z.string().optional(),
+  licenseLink: z.string().refine(hasOptionalMinText, 'PCAB license must be at least 3 characters').optional(),
   firstName: z.string().min(1, "First Name is required"),
   pseudonym: z.string().optional(),
   middleName: z.string().optional(),
@@ -181,9 +182,9 @@ export const partnerSchema = z.object({
   addresses: z.array(z.any()).min(1, "At least one address is required"),
   contacts: z.array(z.any()).min(1, "At least one contact is required"),
   emails: z.array(z.any()).min(1, "At least one email is required"),
-  facebook: z.string().optional(),
-  instagram: z.string().optional(),
-  websiteLink: z.string().optional(),
+  facebook: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
+  instagram: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
+  websiteLink: z.string().refine(isOptionalHttpUrl, 'Enter a valid website URL').optional(),
   catalog: z.any().optional(),
   document: z.any().optional(),
   secRegistration: z.any().optional(),
@@ -200,18 +201,19 @@ export const partnerSchema = z.object({
 
 export function isPartnerAddressValid(address?: PartnerAddress | null): boolean {
   if (!address) return false;
-  return Boolean(address.type?.trim() && isAddressComplete(address));
+  return Boolean(address.type?.trim() && isAddressComplete(address) && hasOptionalMinText(address.addressLine) &&
+    (!address.landline?.trim() || isPhoneValid(address.landline)) && isOptionalHttpUrl(address.mapLink));
 }
 
 export function isPartnerEmailValid(item?: PartnerEmail | null): boolean {
   if (!item) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return Boolean(item.email?.trim() && emailRegex.test(item.email.trim()));
+  return Boolean(item.email?.trim() && emailRegex.test(item.email.trim()) && hasMinText(item.description));
 }
 
 export function isPartnerContactValid(item?: PartnerContact | null): boolean {
   if (!item) return false;
-  return Boolean(item.number?.trim());
+  return isPhoneValid(item.number) && hasMinText(item.description);
 }
 
 export function isPartnerDocumentsValid(
@@ -233,16 +235,16 @@ type PartnerValidationData = Pick<PartnerFormData, 'companyName' | 'firstName' |
 export function isPartnerFormDataValid(data: PartnerValidationData, variant: PartnerFormVariant): boolean {
   const hasText = (value?: string) => Boolean(value?.trim());
   return Boolean(
-    hasText(data.companyName) &&
+    hasMinText(data.companyName) &&
     hasText(data.firstName) &&
     hasText(data.lastName) &&
-    hasText(data.message) &&
+    isTextAreaValid(data.message, true) &&
     data.addresses.length > 0 && data.addresses.every(isPartnerAddressValid) &&
     data.emails.length > 0 && data.emails.every(isPartnerEmailValid) &&
     data.contacts.length > 0 && data.contacts.every(isPartnerContactValid) &&
     isPartnerDocumentsValid(data, variant) &&
     (variant !== 'supplier' || (hasText(data.category) && Boolean(data.catalog))) &&
-    (variant !== 'builder' || (hasText(data.specialty) && hasText(data.licenseLink))) &&
+    (variant !== 'builder' || (hasText(data.specialty) && hasMinText(data.licenseLink))) &&
     (variant !== 'consultant' || hasText(data.specialty))
   );
 }
@@ -253,8 +255,8 @@ export function isPartnerSocialValid(links: {
   websiteLink?: string | null;
 }): boolean {
   return Boolean(
-    links.facebook?.trim() ||
-    links.instagram?.trim() ||
-    links.websiteLink?.trim()
+    (links.facebook?.trim() && isUrlOrHandle(links.facebook)) ||
+    (links.instagram?.trim() && isUrlOrHandle(links.instagram)) ||
+    (links.websiteLink?.trim() && isHttpUrl(links.websiteLink))
   );
 }
