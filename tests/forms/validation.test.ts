@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDemoDays, todayInManila } from '@/lib/calendar/calendar-demo';
+import { addDemoDays, isPublicDateAllowed, todayInManila } from '@/lib/calendar/calendar-demo';
 import { careerSchema, CAREER_FORM_INITIAL_DATA, getRequiredDocumentFields, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
 import { discoverySchema, INITIAL_DISCOVERY_DATA, isClientDetailsValid, isDiscoveryFormComplete, isProjectDetailsValid } from '@/lib/forms/discovery.schema';
 import { partnerSchema, PARTNER_FORM_INITIAL_DATA, isPartnerFormDataValid } from '@/lib/forms/partner.schema';
@@ -60,11 +60,13 @@ function career(formType: 'internship' | 'apprenticeship' | 'studioRegulars') {
 }
 
 function discovery() {
+  let date = addDemoDays(todayInManila(), 7);
+  while (!isPublicDateAllowed(date, 'online')) date = addDemoDays(date, 1);
   return {
     ...INITIAL_DISCOVERY_DATA,
     firstName: 'Alex', lastName: 'Santos', email: 'alex@example.com', contactNumber: '09171234567',
     clientAddress: { ...address }, address: { ...address }, meetingType: 'online' as const,
-    date: addDemoDays(todayInManila(), 1), startTime: '09:00', endTime: '09:30',
+    date, startTime: '10:00', endTime: '10:30',
     projectCategory: 'Shelter', projectTypology: 'Tiny Living', projectType: 'New Structure',
   };
 }
@@ -157,10 +159,23 @@ describe('discovery sessions', () => {
   });
 
   it('requires venue and URL for meet-up', () => {
-    const meetUp = { ...discovery(), meetingType: 'meet-up' as const, venue: 'ATBP office', location: 'https://maps.example.com/place' };
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
+    const meetUp = { ...discovery(), date, meetingType: 'meet-up' as const, endTime: '11:00', venue: 'ATBP office', location: 'https://maps.example.com/place' };
     expect(discoverySchema.safeParse(meetUp).success).toBe(true);
     expect(isDiscoveryFormComplete({ ...meetUp, location: 'not-a-url' })).toBe(false);
     expect(discoverySchema.safeParse({ ...meetUp, venue: '' }).success).toBe(false);
+  });
+
+  it('accepts an all-day meet-up and rejects an online all-day request', () => {
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
+    const allDay = { ...discovery(), meetingType: 'meet-up' as const, bookingMode: 'all-day' as const,
+      date, endDate: date, startTime: '', endTime: '', venue: 'ATBP office', location: 'https://maps.example.com/place' };
+    expect(discoverySchema.safeParse(allDay).success).toBe(true);
+    expect(isDiscoveryFormComplete(allDay)).toBe(true);
+    expect(discoverySchema.safeParse({ ...allDay, meetingType: 'online' }).success).toBe(false);
+    expect(discoverySchema.safeParse({ ...allDay, endDate: addDemoDays(date, -1) }).success).toBe(false);
   });
 
   it('rejects past dates and reversed time ranges', () => {

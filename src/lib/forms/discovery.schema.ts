@@ -1,6 +1,6 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { z } from 'zod';
-import { todayInManila } from '@/lib/calendar/calendar-demo';
+import { DEMO_EVENT_TYPES, FIXED_SLOTS, isPublicDateAllowed, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 export interface DiscoverySessionFormData {
   title: string;
@@ -12,9 +12,11 @@ export interface DiscoverySessionFormData {
   address: PhAddress;
   clientAddress: PhAddress;
   meetingType: 'meet-up' | 'online' | '';
+  bookingMode: 'timed' | 'all-day';
   venue: string;
   location: string;
   date?: string;
+  endDate?: string;
   startTime?: string;
   endTime?: string;
   projectCategory: string;
@@ -33,9 +35,11 @@ export const INITIAL_DISCOVERY_DATA: DiscoverySessionFormData = {
   address: EMPTY_PH_ADDRESS,
   clientAddress: EMPTY_PH_ADDRESS,
   meetingType: '',
+  bookingMode: 'timed',
   venue: '',
   location: '',
   date: '',
+  endDate: '',
   startTime: '',
   endTime: '',
   projectCategory: '',
@@ -83,12 +87,15 @@ export function isValidLocationUrl(value: string): boolean {
   }
 }
 
-function isValidTimeRange(data: Pick<DiscoverySessionFormData, 'date' | 'startTime' | 'endTime'>): boolean {
-  if (!data.date || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || data.date < todayInManila()) return false;
-  const parsedDate = new Date(`${data.date}T00:00:00Z`);
-  if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== data.date) return false;
-  if (!data.startTime || !data.endTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.endTime)) return false;
-  return data.endTime > data.startTime;
+function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingType' | 'bookingMode' | 'date' | 'endDate' | 'startTime' | 'endTime'>): boolean {
+  if (!data.meetingType || !data.date || !isPublicDateAllowed(data.date, data.meetingType)) return false;
+  if (data.bookingMode === 'all-day') {
+    return data.meetingType === 'meet-up' && Boolean(data.endDate &&
+      isPublicDateAllowed(data.endDate, 'meet-up') && data.endDate >= data.date &&
+      meetUpDatesInRange(data.date, data.endDate).length);
+  }
+  if (!data.startTime || !FIXED_SLOTS.includes(data.startTime as typeof FIXED_SLOTS[number])) return false;
+  return data.endTime === timeFromMinutes(minutesFromTime(data.startTime) + DEMO_EVENT_TYPES[data.meetingType].duration);
 }
 
 export const discoverySchema = z.object({
@@ -101,11 +108,13 @@ export const discoverySchema = z.object({
   address: addressSchema,
   clientAddress: addressSchema,
   meetingType: z.enum(['meet-up', 'online', '']),
+  bookingMode: z.enum(['timed', 'all-day']),
   venue: z.string().optional(),
   location: z.string().optional(),
   date: z.string().min(1, 'Date is required'),
-  startTime: z.string().min(1, 'Timeslot is required'),
-  endTime: z.string().min(1, 'End time is required'),
+  endDate: z.string().optional(),
+  startTime: z.string(),
+  endTime: z.string(),
   projectCategory: z.string().min(1, "Project Category is required"),
   projectTypology: z.string().min(1, "Project Typology is required"),
   projectType: z.string().min(1, "Project Type is required"),
@@ -117,8 +126,8 @@ export const discoverySchema = z.object({
   if (!isAddressValid(data.address as PhAddress)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Project address is required', path: ['address'] });
   }
-  if (!isValidTimeRange(data)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select a valid date and timeslot', path: ['date'] });
+  if (!isValidBookingSelection(data)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select an available schedule', path: ['date'] });
   }
   if (data.meetingType === '') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Meeting Type is required", path: ['meetingType'] });
@@ -172,5 +181,5 @@ export function isDiscoveryFormComplete(data: DiscoverySessionFormData): boolean
   if (!isProjectDetailsValid(data)) return false;
   if (!data.meetingType) return false;
   if (data.meetingType === 'meet-up' && !isVenueDetailsValid(data)) return false;
-  return isValidTimeRange(data);
+  return isValidBookingSelection(data);
 }

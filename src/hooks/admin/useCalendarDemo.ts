@@ -11,7 +11,9 @@ function readDemoState(): CalendarDemoState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed: CalendarDemoState = JSON.parse(raw);
-      if (Array.isArray(parsed.requests) && Array.isArray(parsed.blocks) && Array.isArray(parsed.weekdays)) return parsed;
+      if (Array.isArray(parsed.requests) && Array.isArray(parsed.blocks)) {
+        return { ...parsed, weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20 };
+      }
     }
   } catch {
     // A fresh preview is safer than a broken calendar if browser storage was cleared.

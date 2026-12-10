@@ -7,24 +7,28 @@ import { CalendarDemoState, DemoMeetingType } from '@/lib/calendar/calendar-demo
 interface Props {
   state: CalendarDemoState | null;
   meetingType: DemoMeetingType | null;
+  bookingMode: 'timed' | 'all-day';
   selectedDate: string | null;
-  selectedTimes: string[];
+  selectedEndDate: string | null;
+  selectedTime: string | null;
   onDateClick: (date: string | null) => void;
   onSlotClick: (date: string, time: string) => void;
   selectionError: string;
   submitted: boolean;
 }
 
-export function CalendarPreview({ state, meetingType, selectedDate, selectedTimes, onDateClick, onSlotClick, selectionError, submitted }: Props) {
+export function CalendarPreview({ state, meetingType, bookingMode, selectedDate, selectedEndDate, selectedTime, onDateClick, onSlotClick, selectionError, submitted }: Props) {
   return (
     <div className="space-y-4 pb-6">
       {state ? (
         <DemoScheduler
           state={state}
           meetingType={meetingType}
+          bookingMode={bookingMode}
           mode="public"
           selectedDate={selectedDate}
-          selectedSlots={selectedDate ? { date: selectedDate, times: selectedTimes } : null}
+          selectedEndDate={selectedEndDate}
+          selectedTime={selectedTime}
           onDateClick={onDateClick}
           onSlotClick={onSlotClick}
         />

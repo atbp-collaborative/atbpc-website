@@ -7,7 +7,7 @@ import { AdminHeader } from '@/components/admin/AdminHeader';
 import { DemoScheduler } from '@/components/calendar/DemoScheduler';
 import { useCalendarDemo } from '@/hooks/admin/useCalendarDemo';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
-import { DEMO_EVENT_TYPES, DemoMeetingType, DemoRequestStatus, WEEKDAY_LABELS, formatDemoDate, formatDemoTime, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
+import { DEMO_EVENT_TYPES, DemoMeetingType, DemoRequestStatus, formatDemoDate, formatDemoTime, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 const PREVIEW_URL = '/contact/case-study-house/discovery-session';
 const FILTERS = ['all', 'pending', 'approved', 'rejected'] as const;
@@ -75,7 +75,7 @@ export function AdminCalendarClient() {
                 {filtered.length === 0 && <p className="rounded-xl border border-dashed border-black/15 p-8 text-center text-caption opacity-60 dark:border-white/15">No requests in this view.</p>}
                 {filtered.map((request) => (
                   <button key={request.id} type="button" onClick={() => setSelectedId(request.id)} className={`flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer ${selected?.id === request.id ? 'border-space-sparkle bg-space-sparkle/5' : 'border-black/10 hover:border-space-sparkle/40 dark:border-white/10'}`}>
-                    <span className="min-w-0"><span className="block truncate text-caption font-semibold">{request.name}</span><span className="mt-1 block text-mini opacity-60">{DEMO_EVENT_TYPES[request.meetingType].label} · {formatDemoDate(request.date)} · {formatDemoTime(request.time)}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-caption font-semibold">{request.name}</span><span className="mt-1 block text-mini opacity-60">{DEMO_EVENT_TYPES[request.meetingType].label} · {formatDemoDate(request.date)}{request.kind === 'all-day' && request.endDate ? `–${formatDemoDate(request.endDate)} · All Day` : ` · ${formatDemoTime(request.time)}`}</span></span>
                     <StatusBadge status={request.status} />
                   </button>
                 ))}
@@ -90,9 +90,11 @@ export function AdminCalendarClient() {
                 <dl className="mt-6 divide-y divide-black/10 border-y border-black/10 text-caption dark:divide-white/10 dark:border-white/10">
                   <Detail label="Project" value={selected.project} />
                   <Detail label="Session" value={DEMO_EVENT_TYPES[selected.meetingType].label} />
-                  <Detail label="Date" value={formatDemoDate(selected.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} />
-                  <Detail label="Time" value={`${formatDemoTime(selected.time)}–${formatDemoTime(timeFromMinutes(minutesFromTime(selected.time) + (selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration)))} · Manila time`} />
-                  <Detail label="Duration" value={`${selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration} minutes`} />
+                  <Detail label="Date" value={`${formatDemoDate(selected.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${selected.kind === 'all-day' && selected.endDate && selected.endDate !== selected.date ? ` – ${formatDemoDate(selected.endDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}` : ''}`} />
+                  {selected.kind === 'all-day' && selected.endDate ? <Detail label="Schedule" value={`All Day · ${meetUpDatesInRange(selected.date, selected.endDate).length} meet-up day(s)`} /> : <>
+                    <Detail label="Time" value={`${formatDemoTime(selected.time)}–${formatDemoTime(timeFromMinutes(minutesFromTime(selected.time) + (selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration)))} · Manila time`} />
+                    <Detail label="Duration" value={`${selected.duration ?? DEMO_EVENT_TYPES[selected.meetingType].duration} minutes`} />
+                  </>}
                 </dl>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {selected.status !== 'approved' && <button type="button" onClick={() => setStatus(selected.id, 'approved')} className="inline-flex items-center gap-1.5 rounded-xl bg-space-sparkle px-4 py-2.5 text-caption font-semibold text-white cursor-pointer"><Check size={16} /> Approve demo</button>}
@@ -108,9 +110,8 @@ export function AdminCalendarClient() {
 
         {tab === 'settings' && <div className="grid gap-5 lg:grid-cols-2">
           <section className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6">
-            <h2 className="text-h2 font-major font-bold lowercase">weekly availability</h2><p className="mt-1 text-caption opacity-60">Demo hours in Asia/Manila. Changes appear in the public preview.</p>
-            <div className="mt-6 flex flex-wrap gap-2">{WEEKDAY_LABELS.map((day, index) => <button key={day} type="button" onClick={() => update((current) => ({ ...current, weekdays: current.weekdays.includes(index) ? current.weekdays.filter((value) => value !== index) : [...current.weekdays, index].sort() }))} aria-pressed={state.weekdays.includes(index)} className={`rounded-xl border px-3.5 py-2 text-caption font-semibold cursor-pointer ${state.weekdays.includes(index) ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-black/10 opacity-55 dark:border-white/10'}`}>{day}</button>)}</div>
-            <div className="mt-6 grid grid-cols-2 gap-4">{([{ label: 'Start', value: state.startHour, key: 'startHour' }, { label: 'End', value: state.endHour, key: 'endHour' }] as const).map((field) => <label key={field.key} className="text-caption font-semibold">{field.label}<select value={field.value} onChange={(event) => update((current) => ({ ...current, [field.key]: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2.5 dark:border-white/15">{Array.from({ length: 13 }, (_, offset) => offset + 7).filter((hour) => field.key === 'startHour' ? hour < state.endHour : hour > state.startHour).map((hour) => <option key={hour} value={hour}>{formatDemoTime(`${String(hour).padStart(2, '0')}:00`)}</option>)}</select></label>)}</div>
+            <h2 className="text-h2 font-major font-bold lowercase">weekly availability</h2><p className="mt-1 text-caption opacity-60">Fixed starts in Asia/Manila: 10:00 AM, 2:00 PM, and 7:00 PM.</p>
+            <p className="mt-5 text-caption">Online: Tuesday–Thursday. Meet-up: Wednesday–Friday. All-day meet-ups can span one or more eligible days. Requests open seven days ahead and close before the sixth future month.</p>
           </section>
           <section className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6"><h2 className="text-h2 font-major font-bold lowercase">event types</h2><p className="mt-1 text-caption opacity-60">The two session types share one schedule.</p><div className="mt-5 space-y-3">{(Object.keys(DEMO_EVENT_TYPES) as DemoMeetingType[]).map((type) => <div key={type} className="rounded-xl border border-black/10 p-4 dark:border-white/10"><p className="text-caption font-semibold">{DEMO_EVENT_TYPES[type].label}</p><p className="mt-1 text-mini opacity-60">{DEMO_EVENT_TYPES[type].duration} minutes · {DEMO_EVENT_TYPES[type].location}</p></div>)}</div><p className="mt-5 text-mini opacity-55">Meet-up duration is illustrative until the Cal.com account settings can be reviewed.</p><button type="button" onClick={reset} className="mt-5 inline-flex items-center gap-1.5 text-caption font-semibold text-space-sparkle hover:underline cursor-pointer"><RotateCcw size={14} /> Reset sample data</button></section>
         </div>}

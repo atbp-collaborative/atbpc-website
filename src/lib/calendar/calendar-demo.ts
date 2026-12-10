@@ -10,6 +10,8 @@ export interface DemoRequest {
   date: string;
   time: string;
   duration?: number;
+  kind?: 'timed' | 'all-day';
+  endDate?: string;
   status: DemoRequestStatus;
   createdAt: string;
 }
@@ -34,6 +36,11 @@ export const DEMO_EVENT_TYPES: Record<DemoMeetingType, { label: string; duration
 };
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const FIXED_SLOTS = ['10:00', '14:00', '19:00'] as const;
+export const BOOKABLE_WEEKDAYS: Record<DemoMeetingType, number[]> = {
+  online: [2, 3, 4],
+  'meet-up': [3, 4, 5],
+};
 
 export function todayInManila(): string {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -49,35 +56,65 @@ export function addDemoDays(date: string, days: number): string {
   return next.toISOString().slice(0, 10);
 }
 
+export function addDemoMonths(month: string, count: number): string {
+  const next = new Date(`${month}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + count);
+  return next.toISOString().slice(0, 7);
+}
+
+export function isMonthBookable(month: string, today = todayInManila()): boolean {
+  return month >= today.slice(0, 7) && month < addDemoMonths(today.slice(0, 7), 6);
+}
+
+export function isPublicDateAllowed(date: string, meetingType: DemoMeetingType, today = todayInManila()): boolean {
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : new Date(NaN);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
+    date >= addDemoDays(today, 7) &&
+    isMonthBookable(date.slice(0, 7), today) &&
+    BOOKABLE_WEEKDAYS[meetingType].includes(demoWeekday(date));
+}
+
+export function meetUpDatesInRange(start: string, end: string): string[] {
+  if (!start || !end || end < start) return [];
+  const dates: string[] = [];
+  for (let date = start; date <= end && dates.length < 100; date = addDemoDays(date, 1)) {
+    if (BOOKABLE_WEEKDAYS['meet-up'].includes(demoWeekday(date))) dates.push(date);
+  }
+  return dates;
+}
+
+export function followingWorkingDays(date: string, count = 3): string[] {
+  const days: string[] = [];
+  for (let offset = 1; days.length < count; offset += 1) {
+    const next = addDemoDays(date, offset);
+    if (![0, 6].includes(demoWeekday(next))) days.push(next);
+  }
+  return days;
+}
+
 export function demoWeekday(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-export function nextWorkingDay(afterDays: number): string {
-  const today = todayInManila();
-  for (let offset = afterDays; offset < afterDays + 7; offset += 1) {
-    const date = addDemoDays(today, offset);
-    if (![0, 6].includes(demoWeekday(date))) return date;
-  }
-  return addDemoDays(today, afterDays);
-}
-
 export function createCalendarDemoState(): CalendarDemoState {
-  const date1 = nextWorkingDay(1);
-  const date2 = nextWorkingDay(2);
-  const date3 = nextWorkingDay(3);
+  const first = addDemoDays(todayInManila(), 8);
+  const nextFor = (type: DemoMeetingType, after: string) => {
+    for (let date = after; ; date = addDemoDays(date, 1)) {
+      if (BOOKABLE_WEEKDAYS[type].includes(demoWeekday(date))) return date;
+    }
+  };
+  const date1 = nextFor('online', first);
+  const date2 = nextFor('meet-up', addDemoDays(date1, 2));
+  const date3 = nextFor('online', addDemoDays(date2, 5));
   return {
-    weekdays: [1, 2, 3, 4, 5],
-    startHour: 9,
-    endHour: 17,
-    blocks: [
-      { date: date1, time: '11:00', duration: 60 },
-      { date: date3, time: '14:00', duration: 30 },
-    ],
+    weekdays: [2, 3, 4, 5],
+    startHour: 10,
+    endHour: 20,
+    blocks: [{ date: date3, time: '14:00', duration: 30 }],
     requests: [
       { id: 'demo-1', name: 'Jamie Cruz', email: 'jamie@example.com', project: 'Residential design', meetingType: 'online', date: date1, time: '10:00', status: 'pending', createdAt: new Date().toISOString() },
-      { id: 'demo-2', name: 'Alex Santos', email: 'alex@example.com', project: 'Retail fit-out', meetingType: 'meet-up', date: date2, time: '13:00', status: 'approved', createdAt: new Date().toISOString() },
-      { id: 'demo-3', name: 'Morgan Reyes', email: 'morgan@example.com', project: 'Site consultation', meetingType: 'online', date: date3, time: '09:30', status: 'rejected', createdAt: new Date().toISOString() },
+      { id: 'demo-2', name: 'Alex Santos', email: 'alex@example.com', project: 'Retail fit-out', meetingType: 'meet-up', date: date2, time: '19:00', status: 'approved', createdAt: new Date().toISOString() },
+      { id: 'demo-3', name: 'Morgan Reyes', email: 'morgan@example.com', project: 'Site consultation', meetingType: 'online', date: date3, time: '10:00', status: 'rejected', createdAt: new Date().toISOString() },
     ],
   };
 }
@@ -101,24 +138,54 @@ export function formatDemoDate(date: string, options?: Intl.DateTimeFormatOption
     .format(new Date(`${date}T00:00:00Z`));
 }
 
-export function demoSlots(state: CalendarDemoState, meetingType: DemoMeetingType): string[] {
-  const duration = DEMO_EVENT_TYPES[meetingType].duration;
-  const increment = meetingType === 'meet-up' ? 60 : 30;
-  const slots: string[] = [];
-  for (let minute = state.startHour * 60; minute + duration <= state.endHour * 60; minute += increment) {
-    slots.push(timeFromMinutes(minute));
+function slotsConflict(date: string, time: string, otherDate: string, otherTime: string): boolean {
+  if (date === otherDate) {
+    return time === otherTime ||
+      (time === '10:00' && otherTime === '14:00') || (time === '14:00' && otherTime === '10:00') ||
+      (time === '14:00' && otherTime === '19:00') || (time === '19:00' && otherTime === '14:00');
   }
-  return slots;
+  return (time === '19:00' && otherTime === '10:00' && addDemoDays(date, 1) === otherDate) ||
+    (time === '10:00' && otherTime === '19:00' && addDemoDays(otherDate, 1) === date);
 }
 
-export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType, duration = DEMO_EVENT_TYPES[meetingType].duration): boolean {
+function legacyOverlap(date: string, time: string, duration: number, otherDate: string, otherTime: string, otherDuration: number): boolean {
+  if (date !== otherDate) return false;
   const start = minutesFromTime(time);
-  const end = start + duration;
-  const overlaps = (otherTime: string, duration: number) => {
-    const otherStart = minutesFromTime(otherTime);
-    return start < otherStart + duration && otherStart < end;
-  };
-  return state.blocks.some((block) => block.date === date && overlaps(block.time, block.duration)) ||
-    state.requests.some((request) => request.date === date && request.status !== 'rejected' &&
-      overlaps(request.time, request.duration ?? DEMO_EVENT_TYPES[request.meetingType].duration));
+  const otherStart = minutesFromTime(otherTime);
+  return start < otherStart + otherDuration && otherStart < start + duration;
+}
+
+function conflictsWithTimedHold(date: string, time: string, duration: number, heldDate: string, heldTime: string, heldDuration: number): boolean {
+  if (legacyOverlap(date, time, duration, heldDate, heldTime, heldDuration)) return true;
+  const occupiedStarts = FIXED_SLOTS.filter((slot) => legacyOverlap(heldDate, slot, 1, heldDate, heldTime, heldDuration));
+  return occupiedStarts.some((slot) => slotsConflict(date, time, heldDate, slot));
+}
+
+export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType): boolean {
+  const duration = DEMO_EVENT_TYPES[meetingType].duration;
+  if (state.blocks.some((block) => conflictsWithTimedHold(date, time, duration, block.date, block.time, block.duration))) return true;
+  return state.requests.some((request) => {
+    if (request.status === 'rejected') return false;
+    if (request.kind === 'all-day' && request.endDate) {
+      const booked = meetUpDatesInRange(request.date, request.endDate);
+      const trailing = followingWorkingDays(request.endDate);
+      if (booked.some((day) => FIXED_SLOTS.some((slot) => slotsConflict(date, time, day, slot)))) return true;
+      return trailing.includes(date);
+    }
+    return conflictsWithTimedHold(date, time, duration, request.date, request.time, request.duration ?? DEMO_EVENT_TYPES[request.meetingType].duration);
+  });
+}
+
+export function isPublicSlotUnavailable(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType, today = todayInManila()): boolean {
+  return !isPublicDateAllowed(date, meetingType, today) ||
+    !FIXED_SLOTS.includes(time as typeof FIXED_SLOTS[number]) ||
+    isDemoSlotTaken(state, date, time, meetingType);
+}
+
+export function isAllDayMeetUpAvailable(state: CalendarDemoState, start: string, end: string, today = todayInManila()): boolean {
+  if (!isPublicDateAllowed(start, 'meet-up', today) || !isPublicDateAllowed(end, 'meet-up', today) || end < start) return false;
+  const days = meetUpDatesInRange(start, end);
+  if (!days.length || days.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')))) return false;
+  const trailing = followingWorkingDays(end);
+  return !trailing.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')));
 }

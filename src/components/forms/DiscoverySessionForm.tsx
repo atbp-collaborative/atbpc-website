@@ -16,20 +16,18 @@ import {
 import { EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { useCalendarDemo } from '@/hooks/admin/useCalendarDemo';
-import { CalendarDemoState, DEMO_EVENT_TYPES, DemoMeetingType, demoSlots, demoWeekday, formatDemoDate, formatDemoTime, isDemoSlotTaken, minutesFromTime, timeFromMinutes, todayInManila } from '@/lib/calendar/calendar-demo';
+import { CalendarDemoState, DEMO_EVENT_TYPES, DemoMeetingType, formatDemoDate, formatDemoTime, isAllDayMeetUpAvailable, isPublicDateAllowed, isPublicSlotUnavailable, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 import { ClientDetailsModal } from './DiscoverySession/ClientDetailsModal';
 import { ProjectDetailsModal } from './DiscoverySession/ProjectDetailsModal';
 import { MeetupVenueModal } from './DiscoverySession/MeetupVenueModal';
 import { CalendarPreview } from './DiscoverySession/CalendarPreview';
 
-function rangeAvailable(state: CalendarDemoState, date: string | null, times: string[], meetingType: DemoMeetingType | null): boolean {
-  if (!date || !meetingType || !times.length || date < todayInManila() || !state.weekdays.includes(demoWeekday(date))) return false;
-  const increment = DEMO_EVENT_TYPES[meetingType].duration;
-  const availableTimes = demoSlots(state, meetingType);
-  return times.every((time, index) => availableTimes.includes(time) &&
-    (index === 0 || minutesFromTime(time) - minutesFromTime(times[index - 1]) === increment) &&
-    !isDemoSlotTaken(state, date, time, meetingType));
+function selectionAvailable(state: CalendarDemoState, data: DiscoverySessionFormData): boolean {
+  if (!data.date || !data.meetingType) return false;
+  return data.bookingMode === 'all-day'
+    ? Boolean(data.endDate && isAllDayMeetUpAvailable(state, data.date, data.endDate))
+    : Boolean(data.startTime && !isPublicSlotUnavailable(state, data.date, data.startTime, data.meetingType));
 }
 
 export const DiscoverySessionForm: React.FC = () => {
@@ -39,7 +37,9 @@ export const DiscoverySessionForm: React.FC = () => {
   const [formData, setFormData] = useState<DiscoverySessionFormData>(INITIAL_DISCOVERY_DATA);
   const [isLoaded, setIsLoaded] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
+  const [selectedEndDate, setSelectedEndDate] = useState<string | null>(null);
+  const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [awaitingRangeEnd, setAwaitingRangeEnd] = useState(false);
   const [selectionError, setSelectionError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
@@ -72,8 +72,10 @@ export const DiscoverySessionForm: React.FC = () => {
           },
           location: typeof parsed.location === 'string' ? parsed.location : (parsed.location?.address || ''),
           date: '',
+          endDate: '',
           startTime: '',
           endTime: '',
+          bookingMode: 'timed',
         });
       } catch (e) {
         console.error('Failed to parse saved form data', e);
@@ -92,70 +94,99 @@ export const DiscoverySessionForm: React.FC = () => {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setClockTick((value) => value + 1);
-      if (selectedDate && selectedDate < todayInManila()) {
+      if (selectedDate && formData.meetingType && !isPublicDateAllowed(selectedDate, formData.meetingType)) {
         setSelectedDate(null);
-        setSelectedTimes([]);
-        setFormData((previous) => ({ ...previous, date: '', startTime: '', endTime: '' }));
+        setSelectedEndDate(null);
+        setSelectedTime(null);
+        setAwaitingRangeEnd(false);
+        setFormData((previous) => ({ ...previous, date: '', endDate: '', startTime: '', endTime: '' }));
         setIsConfirmationOpen(false);
       }
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [selectedDate]);
+  }, [selectedDate, formData.meetingType]);
 
   const handleChange = (name: string, value: any) => {
-    if (name === 'meetingType' && value !== formData.meetingType) {
+    if ((name === 'meetingType' || name === 'bookingMode') && value !== formData[name]) {
       setSelectedDate(null);
-      setSelectedTimes([]);
+      setSelectedEndDate(null);
+      setSelectedTime(null);
+      setAwaitingRangeEnd(false);
       setSelectionError('');
       setSubmitted(false);
       setIsConfirmationOpen(false);
-      setFormData((previous) => ({ ...previous, meetingType: value, date: '', startTime: '', endTime: '' }));
+      setFormData((previous) => ({ ...previous, [name]: value, ...(name === 'meetingType' ? { bookingMode: 'timed' } : {}), date: '', endDate: '', startTime: '', endTime: '' }));
       return;
     }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  function setSelection(date: string | null, times: string[]) {
+  function setTimedSelection(date: string | null, time: string | null) {
     const duration = formData.meetingType ? DEMO_EVENT_TYPES[formData.meetingType].duration : 0;
     setSelectedDate(date);
-    setSelectedTimes(times);
+    setSelectedEndDate(null);
+    setSelectedTime(time);
     setFormData((previous) => ({
       ...previous,
       date: date ?? '',
-      startTime: times[0] ?? '',
-      endTime: times.length ? timeFromMinutes(minutesFromTime(times[times.length - 1]) + duration) : '',
+      endDate: '',
+      startTime: time ?? '',
+      endTime: time ? timeFromMinutes(minutesFromTime(time) + duration) : '',
     }));
     setSelectionError('');
     setSubmitted(false);
   }
 
+  function setAllDaySelection(start: string | null, end: string | null) {
+    setSelectedDate(start);
+    setSelectedEndDate(end);
+    setSelectedTime(null);
+    setFormData((previous) => ({ ...previous, date: start ?? '', endDate: end ?? '', startTime: '', endTime: '' }));
+    setSelectionError('');
+    setSubmitted(false);
+  }
+
+  function handleDateClick(date: string | null) {
+    if (formData.bookingMode !== 'all-day') {
+      setTimedSelection(date, null);
+      return;
+    }
+    if (!date) {
+      setAllDaySelection(null, null);
+      setAwaitingRangeEnd(false);
+      return;
+    }
+    if (!calendarState || !formData.meetingType) return;
+    if (!awaitingRangeEnd || !selectedDate) {
+      if (!isAllDayMeetUpAvailable(calendarState, date, date)) return;
+      setAllDaySelection(date, date);
+      setAwaitingRangeEnd(true);
+      return;
+    }
+    const start = date < selectedDate ? date : selectedDate;
+    const end = date > selectedDate ? date : selectedDate;
+    if (!isAllDayMeetUpAvailable(calendarState, start, end)) {
+      setSelectionError('That all-day date span conflicts with another request or block. Choose another span.');
+      return;
+    }
+    setAllDaySelection(start, end);
+    setAwaitingRangeEnd(false);
+  }
+
   function handleSlotClick(date: string, time: string) {
     if (!formData.meetingType || !calendarState || date !== selectedDate) return;
-    const increment = DEMO_EVENT_TYPES[formData.meetingType].duration;
-    const index = selectedTimes.indexOf(time);
-    if (index >= 0) {
-      setSelection(date, index === 0 ? selectedTimes.slice(1) : selectedTimes.slice(0, index));
-      return;
-    }
-    const timeMinutes = minutesFromTime(time);
-    const touchesRange = !selectedTimes.length || timeMinutes === minutesFromTime(selectedTimes[0]) - increment ||
-      timeMinutes === minutesFromTime(selectedTimes[selectedTimes.length - 1]) + increment;
-    if (!touchesRange) {
-      setSelectionError('Choose a timeslot next to your current selection.');
-      return;
-    }
-    const nextTimes = [...selectedTimes, time].sort();
-    if (!rangeAvailable(calendarState, date, nextTimes, formData.meetingType)) {
+    if (isPublicSlotUnavailable(calendarState, date, time, formData.meetingType)) {
       setSelectionError('That time is no longer available. Choose another timeslot.');
       return;
     }
-    setSelection(date, nextTimes);
+    setTimedSelection(date, time === selectedTime ? null : time);
   }
 
   const meetingType: DemoMeetingType | null = formData.meetingType || null;
   const canSubmit = Boolean(calendarState && isDiscoveryFormComplete(formData) && selectedDate === formData.date &&
-    selectedTimes[0] === formData.startTime && rangeAvailable(calendarState, selectedDate, selectedTimes, meetingType));
-  const duration = meetingType ? selectedTimes.length * DEMO_EVENT_TYPES[meetingType].duration : 0;
+    (formData.bookingMode === 'all-day' ? selectedEndDate === formData.endDate : selectedTime === formData.startTime) &&
+    selectionAvailable(calendarState, formData));
+  const duration = meetingType && formData.bookingMode === 'timed' ? DEMO_EVENT_TYPES[meetingType].duration : 0;
 
   function submitDemoRequest() {
     if (submittingRef.current) return;
@@ -168,7 +199,7 @@ export const DiscoverySessionForm: React.FC = () => {
     }
     let added = false;
     updateCalendar((current) => {
-      if (!rangeAvailable(current, selectedDate, selectedTimes, meetingType)) return current;
+      if (!selectionAvailable(current, formData)) return current;
       added = true;
       return { ...current, requests: [...current.requests, {
         id: `demo-${crypto.randomUUID()}`,
@@ -177,18 +208,21 @@ export const DiscoverySessionForm: React.FC = () => {
         project: formData.projectType || formData.projectCategory,
         meetingType,
         date: selectedDate,
-        time: selectedTimes[0],
-        duration,
+        endDate: formData.bookingMode === 'all-day' ? formData.endDate : undefined,
+        kind: formData.bookingMode,
+        time: formData.bookingMode === 'all-day' ? '' : selectedTime ?? '',
+        duration: formData.bookingMode === 'all-day' ? undefined : duration,
         status: 'pending',
         createdAt: new Date().toISOString(),
       }] };
     });
     setIsConfirmationOpen(false);
     if (added) {
-      setSelection(null, []);
+      setAllDaySelection(null, null);
+      setAwaitingRangeEnd(false);
       setSubmitted(true);
     } else {
-      setSelectionError('Those times are no longer available. Choose another range.');
+      setSelectionError('That schedule is no longer available. Choose another date or time.');
     }
     submittingRef.current = false;
   }
@@ -213,7 +247,7 @@ export const DiscoverySessionForm: React.FC = () => {
         </div>
         <button type="button" onClick={() => setIsConfirmationOpen(true)} disabled={!canSubmit}
           className="shrink-0 rounded-xl bg-space-sparkle px-5 py-2.5 text-caption font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer">
-          Submit
+          Schedule Your Session
         </button>
       </div>
 
@@ -243,6 +277,13 @@ export const DiscoverySessionForm: React.FC = () => {
                   isDarkMode={isDarkMode}
                   theme="neutral"
                 />
+
+                {formData.meetingType === 'meet-up' && (
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-label="Meet-up duration">
+                    <button type="button" aria-pressed={formData.bookingMode === 'timed'} onClick={() => handleChange('bookingMode', 'timed')} className={`rounded-lg border px-3 py-2 text-caption font-semibold ${formData.bookingMode === 'timed' ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-space-sparkle/30'}`}>Timed meet-up</button>
+                    <button type="button" aria-pressed={formData.bookingMode === 'all-day'} onClick={() => handleChange('bookingMode', 'all-day')} className={`rounded-lg border px-3 py-2 text-caption font-semibold ${formData.bookingMode === 'all-day' ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-space-sparkle/30'}`}>All Day</button>
+                  </div>
+                )}
 
                 {formData.meetingType === 'online' && (
                   <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px] animate-in fade-in slide-in-from-top-2 duration-300">
@@ -299,8 +340,8 @@ export const DiscoverySessionForm: React.FC = () => {
 
             {/* Native booking calendar in demo mode until Microsoft 365 is connected. */}
             <div className="w-full lg:w-2/3 flex flex-col lg:h-full overflow-y-auto no-scrollbar pl-0 lg:pl-4 border-t lg:border-t-0 border-space-sparkle/10 pt-6 lg:pt-0 min-h-[700px] lg:min-h-0">
-              <CalendarPreview state={calendarState} meetingType={meetingType} selectedDate={selectedDate} selectedTimes={selectedTimes}
-                onDateClick={(date) => setSelection(date, [])} onSlotClick={handleSlotClick} selectionError={selectionError} submitted={submitted} />
+              <CalendarPreview state={calendarState} meetingType={meetingType} bookingMode={formData.bookingMode} selectedDate={selectedDate} selectedEndDate={selectedEndDate} selectedTime={selectedTime}
+                onDateClick={handleDateClick} onSlotClick={handleSlotClick} selectionError={selectionError} submitted={submitted} />
             </div>
           </motion.div>
 
@@ -332,15 +373,17 @@ export const DiscoverySessionForm: React.FC = () => {
         onClose={() => setIsConfirmationOpen(false)}
         isDarkMode={isDarkMode}
         title="Confirm discovery session"
-        subtitle="Review your selected time"
+        subtitle="Review your selected schedule"
         closeLabel="Add demo request"
         isCloseDisabled={!canSubmit}
         onConfirm={submitDemoRequest}
       >
         <dl className="divide-y divide-space-sparkle/10 border-y border-space-sparkle/10 text-caption">
-          <div className="flex justify-between gap-5 py-3"><dt>Date</dt><dd className="text-right font-semibold">{selectedDate ? formatDemoDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '—'}</dd></div>
-          <div className="flex justify-between gap-5 py-3"><dt>Time</dt><dd className="text-right font-semibold">{formData.startTime && formData.endTime ? `${formatDemoTime(formData.startTime)}–${formatDemoTime(formData.endTime)} · Manila time` : '—'}</dd></div>
-          <div className="flex justify-between gap-5 py-3"><dt>Duration</dt><dd className="text-right font-semibold">{duration} minutes</dd></div>
+          <div className="flex justify-between gap-5 py-3"><dt>Date</dt><dd className="text-right font-semibold">{selectedDate ? `${formatDemoDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${formData.bookingMode === 'all-day' && selectedEndDate && selectedEndDate !== selectedDate ? ` – ${formatDemoDate(selectedEndDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}` : ''}` : '—'}</dd></div>
+          {formData.bookingMode === 'all-day' ? <div className="flex justify-between gap-5 py-3"><dt>Schedule</dt><dd className="text-right font-semibold">All Day · {selectedDate && selectedEndDate ? meetUpDatesInRange(selectedDate, selectedEndDate).length : 0} meet-up day(s)</dd></div> : <>
+            <div className="flex justify-between gap-5 py-3"><dt>Time</dt><dd className="text-right font-semibold">{formData.startTime && formData.endTime ? `${formatDemoTime(formData.startTime)}–${formatDemoTime(formData.endTime)} · Manila time` : '—'}</dd></div>
+            <div className="flex justify-between gap-5 py-3"><dt>Duration</dt><dd className="text-right font-semibold">{duration} minutes</dd></div>
+          </>}
           <div className="flex justify-between gap-5 py-3"><dt>Mode</dt><dd className="text-right font-semibold">{meetingType === 'meet-up' ? 'Meet-up' : meetingType === 'online' ? 'Online' : '—'}</dd></div>
         </dl>
         <div className="flex justify-between gap-3">

@@ -22,12 +22,14 @@ export const TextField: React.FC<TextFieldProps> = ({
 
   return (
     <div className="space-y-0.5">
-      <label className={`${styles.label} truncate`}>
-        {label}
-        {required && ' *'}
-        {badge && <span className="text-space-sparkle font-normal"> ({badge})</span>}
-        {note && <span className="text-micro font-archivo font-normal opacity-70"> {note}</span>}
-      </label>
+      {label && (
+        <label className={`${styles.label} truncate`}>
+          {label}
+          {required && ' *'}
+          {badge && <span className="text-space-sparkle font-normal"> ({badge})</span>}
+          {note && <span className="text-micro font-archivo font-normal opacity-70"> {note}</span>}
+        </label>
+      )}
       <input
         type={type}
         name={name}
