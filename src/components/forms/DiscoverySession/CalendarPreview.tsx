@@ -6,6 +6,7 @@ import { CalendarDemoState, DemoMeetingType } from '@/lib/calendar/calendar-demo
 
 interface Props {
   state: CalendarDemoState | null;
+  error: string;
   meetingType: DemoMeetingType | null;
   bookingMode: 'timed' | 'all-day';
   selectedDate: string | null;
@@ -18,7 +19,7 @@ interface Props {
   submitted: boolean;
 }
 
-export function CalendarPreview({ state, meetingType, bookingMode, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange, onSlotClick, selectionError, submitted }: Props) {
+export function CalendarPreview({ state, error, meetingType, bookingMode, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange, onSlotClick, selectionError, submitted }: Props) {
   return (
     <div className="space-y-4 pb-6">
       {state ? (
@@ -34,9 +35,9 @@ export function CalendarPreview({ state, meetingType, bookingMode, selectedDate,
           onDateRange={onDateRange}
           onSlotClick={onSlotClick}
         />
-      ) : <p className="p-8 text-center text-caption opacity-60">Loading calendar…</p>}
+      ) : <p className="p-8 text-center text-caption opacity-60">{error || 'Loading calendar…'}</p>}
       {selectionError && <p role="alert" className="text-caption text-rose-600">{selectionError}</p>}
-      {submitted && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-caption"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" /><div><strong>Demo request added.</strong><p className="mt-1 opacity-70">Open the admin Calendar in this browser to review it. No real booking was sent.</p></div></div>}
+      {submitted && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-caption"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" /><div><strong>Request submitted for approval.</strong><p className="mt-1 opacity-70">The studio can review your request. A calendar invitation has not been sent yet.</p></div></div>}
     </div>
   );
 }

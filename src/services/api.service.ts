@@ -24,7 +24,7 @@ export async function submitCareerApplication(payload: CareerFormData): Promise<
 }
 
 export async function submitDiscoverySession(payload: DiscoverySessionFormData): Promise<void> {
-  return postJSON('/api/discovery/send', payload, 'Failed to submit discovery session');
+  return postJSON('/api/calendar/bookings', payload, 'Failed to submit discovery session');
 }
 
 export async function submitProposal(payload: ProposalFormData): Promise<void> {

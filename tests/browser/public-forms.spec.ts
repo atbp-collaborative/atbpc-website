@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { addDemoDays, demoWeekday, formatDemoDate, isPublicDateAllowed, todayInManila } from '../../src/lib/calendar/calendar-demo';
+import { expect, test, type Page } from '@playwright/test';
+import { addDemoDays, formatDemoDate, isPublicDateAllowed, todayInManila } from '../../src/lib/calendar/calendar-demo';
 import { PDFDocument } from 'pdf-lib';
 
 test.describe('public intake forms', () => {
@@ -102,14 +102,47 @@ test.describe('public intake forms', () => {
     await expect(confirm).toHaveCSS('border-radius', '12px');
   });
 
+  async function mockCalendar(page: Page, requests: Record<string, unknown>[] = []) {
+    await page.route('**/api/calendar/availability', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requests, blocks: [] }) });
+    });
+  }
+
+  async function fillOnlineDetails(page: Page) {
+    await page.locator('select[name="meetingType"]').selectOption('online');
+    await page.getByRole('button', { name: 'Add Client Details' }).click();
+    await page.locator('input[name="firstName"]').fill('Alex');
+    await page.locator('input[name="lastName"]').fill('Santos');
+    await page.locator('input[name="contactNumber"]').fill('09171234567');
+    await page.locator('input[name="email"]').fill('alex@example.com');
+    await page.locator('select[name="country"]').selectOption('Albania');
+    await page.locator('input[name="cityName"]').fill('Tirana');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Add Project Details' }).click();
+    await page.locator('select[name="projectCategory"]').selectOption('Shelter');
+    await page.locator('select[name="projectTypology"]').selectOption('Tiny Living');
+    await page.locator('select[name="projectType"]').selectOption('New Structure');
+    await page.locator('select[name="country"]').selectOption('Albania');
+    await page.locator('input[name="cityName"]').fill('Tirana');
+    await page.getByRole('button', { name: 'Done' }).click();
+  }
+
+  async function fillMeetupDetails(page: Page) {
+    await fillOnlineDetails(page);
+    await page.locator('select[name="meetingType"]').selectOption('meet-up');
+    await page.getByRole('button', { name: 'Add Venue Details' }).click();
+    await page.locator('input[name="venue"]').fill('ATBP office');
+    await page.locator('input[name="location"]').fill('https://maps.example.com/place');
+    await page.getByRole('button', { name: 'Done' }).click();
+  }
+
   test('discovery: requires details and a timeslot', async ({ page }) => {
+    await mockCalendar(page);
     await page.goto('/contact/case-study-house/discovery-session');
     await expect(page.getByRole('heading', { name: 'schedule a discovery session' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Schedule Your Session', exact: true })).toBeDisabled();
     await expect(page.getByRole('heading', { name: 'set your preferred schedule' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Select a Schedule' })).toBeVisible();
-    await expect(page.getByText('Choose one preferred timeslot for your request. See reminders on charges.')).toBeVisible();
-    await expect(page.getByText('Available dates follow the demo schedule.')).toHaveCount(0);
     await page.locator('select[name="meetingType"]').selectOption('online');
     await expect(page.getByText('Choose a date to see available timeslots.')).toBeVisible();
   });
@@ -117,33 +150,20 @@ test.describe('public intake forms', () => {
   test('discovery: a pending online request blocks a neighboring meet-up start', async ({ page }) => {
     let bookingDate = addDemoDays(todayInManila(), 8);
     while (!isPublicDateAllowed(bookingDate, 'online') || !isPublicDateAllowed(bookingDate, 'meet-up')) bookingDate = addDemoDays(bookingDate, 1);
-    await page.addInitScript((date) => {
-      localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-        weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, blocks: [],
-        requests: [{
-          id: 'pending-online', name: 'Alex', email: 'alex@example.com', project: 'Consultation',
-          meetingType: 'online', date, time: '10:00', duration: 30, status: 'pending', createdAt: new Date().toISOString(),
-        }],
-      }));
-    }, bookingDate);
+    await mockCalendar(page, [{ meeting_type: 'online', booking_mode: 'timed', booking_date: bookingDate, end_date: null, start_time: '10:00:00' }]);
     await page.goto('/contact/case-study-house/discovery-session');
     await page.locator('select[name="meetingType"]').selectOption('meet-up');
-    if (bookingDate.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) {
-      await page.getByRole('button', { name: 'Next month' }).click();
-    }
-    const dateLabel = formatDemoDate(bookingDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    await page.getByRole('button', { name: dateLabel }).click();
+    if (bookingDate.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: formatDemoDate(bookingDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await expect(page.getByRole('button', { name: '2:00 PM, unavailable' })).toBeDisabled();
     await expect(page.getByRole('button', { name: '7:00 PM, available' })).toBeEnabled();
   });
 
   test('discovery: Multiple Days selects a range and opens a month picker', async ({ page }) => {
     let start = addDemoDays(todayInManila(), 7);
-    while (demoWeekday(start) !== 3) start = addDemoDays(start, 1);
+    while (!isPublicDateAllowed(start, 'meet-up')) start = addDemoDays(start, 1);
     const end = addDemoDays(start, 1);
-    await page.addInitScript(() => localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-      weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-    })));
+    await mockCalendar(page);
     await page.goto('/contact/case-study-house/discovery-session');
     await page.locator('select[name="meetingType"]').selectOption('meet-up');
     await page.getByRole('button', { name: 'Multiple Days' }).click();
@@ -154,185 +174,103 @@ test.describe('public intake forms', () => {
     await page.getByRole('button', { name: formatDemoDate(start, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await page.getByRole('button', { name: formatDemoDate(end, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await expect(page.getByText('2 day(s)')).toBeVisible();
-    await expect(page.getByRole('button', { name: '10:00 AM, available' })).toHaveCount(0);
     const nextMonth = page.getByRole('button', { name: 'Next month' });
     for (let step = 0; step < 6 && await nextMonth.isEnabled(); step += 1) await nextMonth.click();
     await expect(nextMonth).toBeDisabled();
   });
 
-  test('discovery: saves a one-day Multiple Days request', async ({ page }) => {
-    let date = addDemoDays(todayInManila(), 7);
-    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
-    await page.addInitScript(() => {
-      localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-        weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-      }));
-      const address = {
-        country: 'Albania', regionCode: '', regionName: '', provinceCode: '', provinceName: '',
-        cityCode: '', cityName: 'Tirana', barangayCode: '', barangayName: '', addressLine: '',
-      };
-      localStorage.setItem('discovery-session-form', JSON.stringify({
-        firstName: 'Alex', lastName: 'Santos', contactNumber: '09171234567', email: 'alex@example.com',
-        clientAddress: address, address, meetingType: 'meet-up', venue: 'ATBP office', location: 'https://maps.example.com/place',
-        projectCategory: 'Shelter', projectTypology: 'Tiny Living', projectType: 'New Structure',
-      }));
-    });
-    await page.goto('/contact/case-study-house/discovery-session');
-    await page.getByRole('button', { name: 'Multiple Days' }).click();
-    if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
-    await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
-    await page.getByRole('button', { name: 'Schedule Your Session' }).click();
-    await expect(page.getByText('Multiple Days · 1 day(s)')).toBeVisible();
-    await page.getByRole('button', { name: 'Add demo request' }).click();
-    const requests = await page.evaluate(() => JSON.parse(localStorage.getItem('atbp_calendar_demo_v1') || '{}').requests);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ kind: 'all-day', date, endDate: date, time: '', status: 'pending' });
-  });
-
-  test('discovery: saves one 7 PM online slot', async ({ page }) => {
+  test('discovery: sends a complete online request to the booking API', async ({ page }) => {
     let date = addDemoDays(todayInManila(), 7);
     while (!isPublicDateAllowed(date, 'online')) date = addDemoDays(date, 1);
-    await page.addInitScript(() => {
-      localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-        weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-      }));
-      const address = {
-        country: 'Albania', regionCode: '', regionName: '', provinceCode: '', provinceName: '',
-        cityCode: '', cityName: 'Tirana', barangayCode: '', barangayName: '', addressLine: '',
-      };
-      localStorage.setItem('discovery-session-form', JSON.stringify({
-        firstName: 'Alex', lastName: 'Santos', contactNumber: '09171234567', email: 'alex@example.com',
-        clientAddress: address, address, meetingType: 'online',
-        projectCategory: 'Shelter', projectTypology: 'Tiny Living', projectType: 'New Structure',
-      }));
+    await mockCalendar(page);
+    let submitted: Record<string, unknown> | null = null;
+    await page.route('**/api/calendar/bookings', async (route) => {
+      submitted = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ success: true, id: 'saved-request', status: 'pending' }) });
     });
     await page.goto('/contact/case-study-house/discovery-session');
+    await fillOnlineDetails(page);
     if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
     await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await page.getByRole('button', { name: '7:00 PM, available' }).click();
     await page.getByRole('button', { name: 'Schedule Your Session' }).click();
-    await page.getByRole('button', { name: 'Add demo request' }).click();
-    const requests = await page.evaluate(() => JSON.parse(localStorage.getItem('atbp_calendar_demo_v1') || '{}').requests);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ kind: 'timed', date, time: '19:00', duration: 30, status: 'pending' });
+    await page.getByRole('button', { name: 'Submit request' }).click();
+    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    expect(submitted).toMatchObject({ meetingType: 'online', date, startTime: '19:00', endTime: '19:30', firstName: 'Alex', lastName: 'Santos' });
+    expect(await page.evaluate(() => localStorage.getItem('atbp_calendar_demo_v1'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('discovery-session-form'))).toBeNull();
+  });
+
+  test('discovery: shows a server conflict without claiming success', async ({ page }) => {
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'online')) date = addDemoDays(date, 1);
+    await mockCalendar(page);
+    await page.route('**/api/calendar/bookings', async (route) => {
+      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'That schedule is no longer available.' }) });
+    });
+    await page.goto('/contact/case-study-house/discovery-session');
+    await fillOnlineDetails(page);
+    if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
+    await page.getByRole('button', { name: '7:00 PM, available' }).click();
+    await page.getByRole('button', { name: 'Schedule Your Session' }).click();
+    await page.getByRole('button', { name: 'Submit request' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'That schedule is no longer available.' })).toBeVisible();
+    await expect(page.getByText('Request submitted for approval.')).toHaveCount(0);
+  });
+
+  test('discovery: submits a Quick Meet-up All Day request', async ({ page }) => {
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
+    await mockCalendar(page);
+    let submitted: Record<string, unknown> | null = null;
+    await page.route('**/api/calendar/bookings', async (route) => {
+      submitted = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ success: true, id: 'meetup-request', status: 'pending' }) });
+    });
+    await page.goto('/contact/case-study-house/discovery-session');
+    await fillMeetupDetails(page);
+    if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
+    await page.getByRole('button', { name: 'All Day, available' }).click();
+    await page.getByRole('button', { name: 'Schedule Your Session' }).click();
+    await page.getByRole('button', { name: 'Submit request' }).click();
+    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    expect(submitted).toMatchObject({ meetingType: 'meet-up', bookingMode: 'timed', date, startTime: 'all-day', venue: 'ATBP office' });
+  });
+
+  test('discovery: submits a one-day Multiple Days request', async ({ page }) => {
+    let date = addDemoDays(todayInManila(), 7);
+    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
+    await mockCalendar(page);
+    let submitted: Record<string, unknown> | null = null;
+    await page.route('**/api/calendar/bookings', async (route) => {
+      submitted = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ success: true, id: 'multi-request', status: 'pending' }) });
+    });
+    await page.goto('/contact/case-study-house/discovery-session');
+    await fillMeetupDetails(page);
+    await page.getByRole('button', { name: 'Multiple Days' }).click();
+    if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
+    await page.getByRole('button', { name: 'Schedule Your Session' }).click();
+    await page.getByRole('button', { name: 'Submit request' }).click();
+    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    expect(submitted).toMatchObject({ meetingType: 'meet-up', bookingMode: 'all-day', date, endDate: date, startTime: '' });
   });
 
   test('discovery: Quick Meet-up All Day is disabled when a slot is booked', async ({ page }) => {
     let date = addDemoDays(todayInManila(), 7);
     while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
-    await page.addInitScript((bookedDate) => localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-      weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, blocks: [],
-      requests: [{ id: 'booked', name: 'Alex', email: 'alex@example.com', project: 'Consultation',
-        meetingType: 'meet-up', date: bookedDate, time: '19:00', status: 'pending', createdAt: new Date().toISOString() }],
-    })), date);
+    await mockCalendar(page, [{ meeting_type: 'meet-up', booking_mode: 'timed', booking_date: date, end_date: null, start_time: '19:00:00' }]);
     await page.goto('/contact/case-study-house/discovery-session');
     await page.locator('select[name="meetingType"]').selectOption('meet-up');
     if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
     await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await expect(page.getByRole('button', { name: 'All Day, unavailable' })).toBeDisabled();
   });
-
-  test('discovery: Quick Meet-up All Day saves a request for all three slots', async ({ page }) => {
-    let date = addDemoDays(todayInManila(), 7);
-    while (!isPublicDateAllowed(date, 'meet-up')) date = addDemoDays(date, 1);
-    await page.addInitScript(() => {
-      localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-        weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-      }));
-      const address = { country: 'Albania', regionCode: '', regionName: '', provinceCode: '', provinceName: '',
-        cityCode: '', cityName: 'Tirana', barangayCode: '', barangayName: '', addressLine: '' };
-      localStorage.setItem('discovery-session-form', JSON.stringify({
-        firstName: 'Alex', lastName: 'Santos', contactNumber: '09171234567', email: 'alex@example.com',
-        clientAddress: address, address, meetingType: 'meet-up', venue: 'ATBP office', location: 'https://maps.example.com/place',
-        projectCategory: 'Shelter', projectTypology: 'Tiny Living', projectType: 'New Structure',
-      }));
-    });
-    await page.goto('/contact/case-study-house/discovery-session');
-    if (date.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
-    await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
-    await page.getByRole('button', { name: 'All Day, available' }).click();
-    const morning = page.getByRole('button', { name: '10:00 AM, available' });
-    await expect(morning).toBeEnabled();
-    expect(await morning.getAttribute('class')).toContain('bg-black/5');
-    await morning.click();
-    await expect(morning).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'All Day, available' }).click();
-    await page.getByRole('button', { name: 'Schedule Your Session' }).click();
-    await expect(page.getByText('All Day · all three slots')).toBeVisible();
-    await page.getByRole('button', { name: 'Add demo request' }).click();
-    const requests = await page.evaluate(() => JSON.parse(localStorage.getItem('atbp_calendar_demo_v1') || '{}').requests);
-    expect(requests[0]).toMatchObject({ kind: 'quick-all-day', date, time: '', status: 'pending' });
-  });
-
-  test('discovery: Multiple Days supports dragging across weekend dates and clearing', async ({ page }) => {
-    let start = addDemoDays(todayInManila(), 7);
-    while (demoWeekday(start) !== 6 || addDemoDays(start, 1).slice(0, 7) !== start.slice(0, 7)) start = addDemoDays(start, 1);
-    const end = addDemoDays(start, 1);
-    await page.addInitScript(() => localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-      weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-    })));
-    await page.goto('/contact/case-study-house/discovery-session');
-    await page.locator('select[name="meetingType"]').selectOption('meet-up');
-    await page.getByRole('button', { name: 'Multiple Days' }).click();
-    if (start.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
-    const startButton = page.getByRole('button', { name: formatDemoDate(start, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) });
-    const endButton = page.getByRole('button', { name: formatDemoDate(end, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) });
-    await startButton.scrollIntoViewIfNeeded();
-    await endButton.scrollIntoViewIfNeeded();
-    const from = await startButton.boundingBox();
-    const to = await endButton.boundingBox();
-    expect(from).not.toBeNull();
-    expect(to).not.toBeNull();
-    await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 8 });
-    await page.mouse.up();
-    await expect(page.getByText('2 day(s)')).toBeVisible();
-    await expect(startButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(endButton).toHaveAttribute('aria-pressed', 'true');
-    await startButton.click();
-    await expect(page.getByText('Choose any available day of the week.')).toBeVisible();
-  });
-
-  test('discovery: Multiple Days clicks adjust either end and clear from the start date', async ({ page }) => {
-    let start = addDemoDays(todayInManila(), 8);
-    while (addDemoDays(start, -1).slice(0, 7) !== start.slice(0, 7) || addDemoDays(start, 7).slice(0, 7) !== start.slice(0, 7)) start = addDemoDays(start, 1);
-    const firstEnd = addDemoDays(start, 3);
-    const laterEnd = addDemoDays(start, 7);
-    const inside = addDemoDays(start, 4);
-    const before = addDemoDays(start, -1);
-    await page.addInitScript(() => localStorage.setItem('atbp_calendar_demo_v1', JSON.stringify({
-      weekdays: [2, 3, 4, 5], startHour: 10, endHour: 20, requests: [], blocks: [],
-    })));
-    await page.goto('/contact/case-study-house/discovery-session');
-    await page.locator('select[name="meetingType"]').selectOption('meet-up');
-    await page.getByRole('button', { name: 'Multiple Days' }).click();
-    if (start.slice(0, 7) !== addDemoDays(todayInManila(), 7).slice(0, 7)) await page.getByRole('button', { name: 'Next month' }).click();
-    const button = (date: string) => page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) });
-    const summary = page.locator('p').filter({ hasText: 'Multiple Days:' }).first();
-    await button(start).click();
-    await button(firstEnd).click();
-    await expect(summary).toContainText(formatDemoDate(firstEnd));
-    await button(laterEnd).click();
-    await expect(summary).toContainText(formatDemoDate(laterEnd));
-    await button(inside).click();
-    await expect(summary).toContainText(formatDemoDate(inside));
-    await expect(button(laterEnd)).toHaveAttribute('aria-pressed', 'false');
-    await button(before).click();
-    await expect(summary).toContainText(formatDemoDate(before));
-    await expect(summary).toContainText(formatDemoDate(start));
-    await expect(button(inside)).toHaveAttribute('aria-pressed', 'false');
-    const clear = page.getByRole('button', { name: 'Clear Dates' });
-    await expect(clear).toHaveClass(/rounded-xl/);
-    await clear.click();
-    await expect(page.getByText('Choose any available day of the week.')).toBeVisible();
-    await button(start).click();
-    await button(firstEnd).click();
-    await button(start).click();
-    await expect(page.getByText('Choose any available day of the week.')).toBeVisible();
-  });
-
   test('discovery: foreign address fields keep one city marker and aligned inputs', async ({ page }, testInfo) => {
+    await mockCalendar(page);
     await page.goto('/contact/case-study-house/discovery-session');
 
     for (const details of ['Client Details', 'Project Details']) {

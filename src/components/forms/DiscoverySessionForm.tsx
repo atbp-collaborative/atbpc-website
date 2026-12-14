@@ -13,9 +13,8 @@ import {
   isVenueDetailsValid,
   isDiscoveryFormComplete,
 } from '@/lib/forms/discovery.schema';
-import { EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { InfoModal } from '@/components/modals/InfoModal';
-import { useCalendarDemo } from '@/hooks/admin/useCalendarDemo';
+import { useCalendarData } from '@/hooks/admin/useCalendarData';
 import { CalendarDemoState, DEMO_EVENT_TYPES, DemoMeetingType, formatDemoDate, formatDemoTime, isAllDayMeetUpAvailable, isMultipleDaysDateAllowed, isPublicDateAllowed, isPublicSlotUnavailable, isQuickAllDayAvailable, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
 
 import { ClientDetailsModal } from './DiscoverySession/ClientDetailsModal';
@@ -34,10 +33,9 @@ function selectionAvailable(state: CalendarDemoState, data: DiscoverySessionForm
 
 export const DiscoverySessionForm: React.FC = () => {
   const { isDarkMode } = useTheme();
-  const { state: calendarState, update: updateCalendar } = useCalendarDemo();
+  const { state: calendarState, error: calendarError, refresh: refreshCalendar } = useCalendarData('public');
 
   const [formData, setFormData] = useState<DiscoverySessionFormData>(INITIAL_DISCOVERY_DATA);
-  const [isLoaded, setIsLoaded] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedEndDate, setSelectedEndDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -51,46 +49,6 @@ export const DiscoverySessionForm: React.FC = () => {
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [isVenueModalOpen, setIsVenueModalOpen] = useState(false);
-
-  // Load from local storage on mount with safe merging of legacy structures
-  useEffect(() => {
-    const saved = localStorage.getItem('discovery-session-form');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setFormData({
-          ...INITIAL_DISCOVERY_DATA,
-          ...parsed,
-          address: {
-            ...EMPTY_PH_ADDRESS,
-            ...(parsed.address || {}),
-            country: parsed.address?.country || 'Philippines',
-          },
-          clientAddress: {
-            ...EMPTY_PH_ADDRESS,
-            ...(parsed.clientAddress || {}),
-            country: parsed.clientAddress?.country || 'Philippines',
-          },
-          location: typeof parsed.location === 'string' ? parsed.location : (parsed.location?.address || ''),
-          date: '',
-          endDate: '',
-          startTime: '',
-          endTime: '',
-          bookingMode: 'timed',
-        });
-      } catch (e) {
-        console.error('Failed to parse saved form data', e);
-      }
-    }
-    setIsLoaded(true);
-  }, []);
-
-  // Save to local storage on change
-  useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem('discovery-session-form', JSON.stringify(formData));
-    }
-  }, [formData, isLoaded]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -194,7 +152,7 @@ export const DiscoverySessionForm: React.FC = () => {
     selectionAvailable(calendarState, formData));
   const duration = meetingType && formData.bookingMode === 'timed' ? DEMO_EVENT_TYPES[meetingType].duration : 0;
 
-  function submitDemoRequest() {
+  async function submitRequest() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     if (!canSubmit || !selectedDate || !meetingType) {
@@ -203,41 +161,29 @@ export const DiscoverySessionForm: React.FC = () => {
       submittingRef.current = false;
       return;
     }
-    let added = false;
-    updateCalendar((current) => {
-      if (!selectionAvailable(current, formData)) return current;
-      added = true;
-      return { ...current, requests: [...current.requests, {
-        id: `demo-${crypto.randomUUID()}`,
-        name: `${formData.firstName} ${formData.lastName}`.trim(),
-        email: formData.email,
-        project: formData.projectType || formData.projectCategory,
-        meetingType,
-        date: selectedDate,
-        endDate: formData.bookingMode === 'all-day' ? formData.endDate : undefined,
-        kind: formData.bookingMode === 'timed' && selectedTime === 'all-day' ? 'quick-all-day' : formData.bookingMode,
-        time: formData.bookingMode === 'all-day' || selectedTime === 'all-day' ? '' : selectedTime ?? '',
-        duration: formData.bookingMode === 'all-day' || selectedTime === 'all-day' ? undefined : duration,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      }] };
-    });
-    setIsConfirmationOpen(false);
-    if (added) {
+    try {
+      const response = await fetch('/api/calendar/bookings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to submit your request. Please try again.');
+      setIsConfirmationOpen(false);
       setAllDaySelection(null, null);
       setSubmitted(true);
-    } else {
-      setSelectionError('That schedule is no longer available. Choose another date or time.');
+      await refreshCalendar();
+    } catch (error) {
+      setIsConfirmationOpen(false);
+      setSelectionError(error instanceof Error ? error.message : 'Unable to submit your request.');
+      await refreshCalendar();
+    } finally {
+      submittingRef.current = false;
     }
-    submittingRef.current = false;
   }
 
   // Real-time section validation & dirty change tracking
   const clientValid = isClientDetailsValid(formData);
   const projectValid = isProjectDetailsValid(formData);
   const venueValid = isVenueDetailsValid(formData);
-  if (!isLoaded) return null; // Avoid hydration mismatch
-
   return (
     <div className="w-full max-w-7xl flex-1 min-h-0 max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none">
       {/* Title Header */}
@@ -343,9 +289,9 @@ export const DiscoverySessionForm: React.FC = () => {
               </div>
             </div>
 
-            {/* Native booking calendar in demo mode until Microsoft 365 is connected. */}
+            {/* Native booking calendar backed by Supabase. */}
             <div className="w-full lg:w-2/3 flex flex-col lg:h-full overflow-y-auto no-scrollbar pl-0 lg:pl-4 border-t lg:border-t-0 border-space-sparkle/10 pt-6 lg:pt-0 min-h-[700px] lg:min-h-0">
-              <CalendarPreview state={calendarState} meetingType={meetingType} bookingMode={formData.bookingMode} selectedDate={selectedDate} selectedEndDate={selectedEndDate} selectedTime={selectedTime}
+              <CalendarPreview state={calendarState} error={calendarError} meetingType={meetingType} bookingMode={formData.bookingMode} selectedDate={selectedDate} selectedEndDate={selectedEndDate} selectedTime={selectedTime}
                 onDateClick={handleDateClick} onDateRange={handleDateRange} onSlotClick={handleSlotClick} selectionError={selectionError} submitted={submitted} />
             </div>
           </motion.div>
@@ -379,9 +325,9 @@ export const DiscoverySessionForm: React.FC = () => {
         isDarkMode={isDarkMode}
         title="Confirm discovery session"
         subtitle="Review your selected schedule"
-        closeLabel="Add demo request"
+        closeLabel="Submit request"
         isCloseDisabled={!canSubmit}
-        onConfirm={submitDemoRequest}
+        onConfirm={submitRequest}
       >
         <dl className="divide-y divide-space-sparkle/10 border-y border-space-sparkle/10 text-caption">
           <div className="flex justify-between gap-5 py-3"><dt>Date</dt><dd className="text-right font-semibold">{selectedDate ? `${formatDemoDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${formData.bookingMode === 'all-day' && selectedEndDate && selectedEndDate !== selectedDate ? ` – ${formatDemoDate(selectedEndDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}` : ''}` : '—'}</dd></div>
@@ -392,7 +338,7 @@ export const DiscoverySessionForm: React.FC = () => {
           <div className="flex justify-between gap-5 py-3"><dt>Mode</dt><dd className="text-right font-semibold">{meetingType === 'meet-up' ? 'Meet-up' : meetingType === 'online' ? 'Online' : '—'}</dd></div>
         </dl>
         <div className="flex justify-between gap-3">
-          <p className="text-mini opacity-65">This adds a demo request in this browser. No invitation will be sent.</p>
+          <p className="text-mini opacity-65">Your request will be saved for admin review. A calendar invitation is not sent yet.</p>
           <button type="button" onClick={() => setIsConfirmationOpen(false)} className="shrink-0 text-caption font-semibold text-space-sparkle underline">Cancel</button>
         </div>
       </InfoModal>

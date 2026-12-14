@@ -1,5 +1,5 @@
 export type DemoMeetingType = 'online' | 'meet-up';
-export type DemoRequestStatus = 'pending' | 'approved' | 'rejected';
+export type DemoRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 export interface DemoRequest {
   id: string;
@@ -14,9 +14,15 @@ export interface DemoRequest {
   endDate?: string;
   status: DemoRequestStatus;
   createdAt: string;
+  version?: number;
+  details?: Record<string, unknown>;
+  decidedAt?: string | null;
+  decisionReason?: string | null;
+  notificationStatus?: string;
 }
 
 export interface DemoBlock {
+  id?: string;
   date: string;
   time: string;
   duration: number;
@@ -32,7 +38,7 @@ export interface CalendarDemoState {
 
 export const DEMO_EVENT_TYPES: Record<DemoMeetingType, { label: string; duration: number; location: string }> = {
   online: { label: 'Online discovery', duration: 30, location: 'Microsoft Teams · planned' },
-  'meet-up': { label: 'Meet-up consultation', duration: 60, location: 'In person · duration for preview' },
+  'meet-up': { label: 'Meet-up consultation', duration: 60, location: 'In person · duration to confirm' },
 };
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -102,29 +108,6 @@ export function demoWeekday(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-export function createCalendarDemoState(): CalendarDemoState {
-  const first = addDemoDays(todayInManila(), 8);
-  const nextFor = (type: DemoMeetingType, after: string) => {
-    for (let date = after; ; date = addDemoDays(date, 1)) {
-      if (BOOKABLE_WEEKDAYS[type].includes(demoWeekday(date))) return date;
-    }
-  };
-  const date1 = nextFor('online', first);
-  const date2 = nextFor('meet-up', addDemoDays(date1, 2));
-  const date3 = nextFor('online', addDemoDays(date2, 5));
-  return {
-    weekdays: [2, 3, 4, 5],
-    startHour: 10,
-    endHour: 20,
-    blocks: [{ date: date3, time: '14:00', duration: 30 }],
-    requests: [
-      { id: 'demo-1', name: 'Jamie Cruz', email: 'jamie@example.com', project: 'Residential design', meetingType: 'online', date: date1, time: '10:00', status: 'pending', createdAt: new Date().toISOString() },
-      { id: 'demo-2', name: 'Alex Santos', email: 'alex@example.com', project: 'Retail fit-out', meetingType: 'meet-up', date: date2, time: '19:00', status: 'approved', createdAt: new Date().toISOString() },
-      { id: 'demo-3', name: 'Morgan Reyes', email: 'morgan@example.com', project: 'Site consultation', meetingType: 'online', date: date3, time: '10:00', status: 'rejected', createdAt: new Date().toISOString() },
-    ],
-  };
-}
-
 export function minutesFromTime(time: string): number {
   const [hour, minute] = time.split(':').map(Number);
   return hour * 60 + minute;
@@ -171,7 +154,7 @@ export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: st
   const duration = DEMO_EVENT_TYPES[meetingType].duration;
   if (state.blocks.some((block) => conflictsWithTimedHold(date, time, duration, block.date, block.time, block.duration))) return true;
   return state.requests.some((request) => {
-    if (request.status === 'rejected') return false;
+    if (request.status === 'rejected' || request.status === 'cancelled') return false;
     if (request.kind === 'quick-all-day') {
       return FIXED_SLOTS.some((slot) => slotsConflict(date, time, request.date, slot));
     }

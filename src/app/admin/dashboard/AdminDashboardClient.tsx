@@ -102,7 +102,7 @@ export function AdminDashboardClient({
           <div className="mt-5 flex flex-wrap gap-3">
             {user?.role !== 'editor' && <Link href="/admin/calendar">
               <Button type="filled" className="!py-2 !px-4 text-mini">
-                <CalendarDays size={14} className="mr-1 inline" /> Calendar preview
+                <CalendarDays size={14} className="mr-1 inline" /> Calendar
               </Button>
             </Link>}
             {user?.role === 'superadmin' && <Link href="/admin/microsoft">

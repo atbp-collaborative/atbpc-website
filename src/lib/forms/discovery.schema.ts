@@ -99,9 +99,9 @@ function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingTy
 }
 
 export const discoverySchema = z.object({
-  firstName: z.string().min(1, "Given Name is required"),
+  firstName: z.string().trim().min(1, "Given Name is required"),
   middleName: z.string().optional(),
-  lastName: z.string().min(1, "Last Name is required"),
+  lastName: z.string().trim().min(1, "Last Name is required"),
   title: z.string().optional(),
   email: z.string().email("Invalid email address"),
   contactNumber: z.string().refine(isPhoneValid, 'Enter a valid contact number'),
@@ -115,9 +115,9 @@ export const discoverySchema = z.object({
   endDate: z.string().optional(),
   startTime: z.string(),
   endTime: z.string(),
-  projectCategory: z.string().min(1, "Project Category is required"),
-  projectTypology: z.string().min(1, "Project Typology is required"),
-  projectType: z.string().min(1, "Project Type is required"),
+  projectCategory: z.string().trim().min(1, "Project Category is required"),
+  projectTypology: z.string().trim().min(1, "Project Typology is required"),
+  projectType: z.string().trim().min(1, "Project Type is required"),
   calBookingId: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (!isAddressValid(data.clientAddress as PhAddress)) {
