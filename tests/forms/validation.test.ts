@@ -8,6 +8,7 @@ import { hasInput, hasUploadedFile, isEmailInputValid, isFullAddressComplete } f
 import { isHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle, normalizePhone } from '@/lib/forms/inputValidation';
 import { CATALOG_MAX_FILE_BYTES, STANDARD_MAX_FILE_BYTES, validateUpload } from '@/lib/forms/fileValidation';
 import { PDFDocument } from 'pdf-lib';
+import { DOCUMENT_TOTAL_MAX_BYTES, documentDraftDirty, getDocumentTotalBytes, isDocumentSetValid, isSharedFolderUrl } from '@/lib/forms/documents';
 
 const address = {
   country: 'Philippines',
@@ -63,6 +64,37 @@ describe('shared intake rules', () => {
     expect(await validateUpload(new File(['not a pdf'], 'sample.pdf', { type: 'application/pdf' }), '.pdf')).toMatch(/valid PDF/);
     expect(await validateUpload(new File([new Uint8Array(STANDARD_MAX_FILE_BYTES + 1)], 'large.pdf', { type: 'application/pdf' }), '.pdf')).toMatch(/5 MB/);
     expect(CATALOG_MAX_FILE_BYTES).toBe(100 * 1024 * 1024);
+  });
+});
+
+describe('centralized document delivery', () => {
+  const fields = [{ name: 'license', label: 'License', required: true }, { name: 'extra', label: 'Extra' }];
+  const uploadDelivery = { mode: 'upload' as const, sharedFolderUrl: '', folderNames: {} };
+  const linkedDelivery = { mode: 'link' as const, sharedFolderUrl: 'https://drive.google.com/drive/folders/example', folderNames: { license: 'Licenses' } };
+
+  it('enforces the combined 4 MiB upload limit', () => {
+    const exact = { license: { name: 'license.pdf', type: 'application/pdf', size: DOCUMENT_TOTAL_MAX_BYTES - 10 }, extra: { name: 'extra.pdf', type: 'application/pdf', size: 10 } };
+    expect(getDocumentTotalBytes(exact)).toBe(DOCUMENT_TOTAL_MAX_BYTES);
+    expect(isDocumentSetValid(fields, uploadDelivery, exact)).toBe(true);
+    expect(isDocumentSetValid(fields, uploadDelivery, { ...exact, extra: { ...exact.extra, size: 11 } })).toBe(false);
+  });
+
+  it('requires a supported sharing URL and a folder name for each required document', () => {
+    expect(isDocumentSetValid(fields, linkedDelivery, {})).toBe(true);
+    expect(isDocumentSetValid(fields, { ...linkedDelivery, folderNames: { license: '  ' } }, {})).toBe(false);
+    expect(isDocumentSetValid(fields, { ...linkedDelivery, folderNames: { license: 'A/B' } }, {})).toBe(false);
+    expect(isSharedFolderUrl('https://1drv.ms/f/example')).toBe(true);
+    expect(isSharedFolderUrl('https://www.icloud.com/iclouddrive/example')).toBe(true);
+    expect(isSharedFolderUrl('https://example.com/folder')).toBe(false);
+    expect(isSharedFolderUrl('http://drive.google.com/drive/folders/example')).toBe(false);
+  });
+
+  it('detects edits to files, folders, links, and the selected method', () => {
+    const saved = { delivery: uploadDelivery, files: { license: upload } };
+    expect(documentDraftDirty(saved, { delivery: uploadDelivery, files: { license: upload } })).toBe(false);
+    expect(documentDraftDirty(saved, { delivery: uploadDelivery, files: { license: null } })).toBe(true);
+    expect(documentDraftDirty(saved, { delivery: linkedDelivery, files: {} })).toBe(true);
+    expect(documentDraftDirty({ delivery: linkedDelivery, files: {} }, { delivery: { ...linkedDelivery, folderNames: { license: 'Other' } }, files: {} })).toBe(true);
   });
 });
 
@@ -172,6 +204,14 @@ describe('proposal', () => {
     expect(proposalSchema.safeParse({ ...proposal(), hasProjectManager: 'Yes', additionalInfo: 'Jane Smith' }).success).toBe(true);
   });
 
+  it('accepts a shared folder in place of proposal uploads', () => {
+    const linked = { ...proposal(), tctDocument: undefined, lotPlanDocument: undefined, dorDocument: undefined,
+      documentDelivery: { mode: 'link', sharedFolderUrl: 'https://drive.google.com/drive/folders/proposal',
+        folderNames: { tctDocument: 'Title', lotPlanDocument: 'Plans', dorDocument: 'Restrictions' } } };
+    expect(proposalSchema.safeParse(linked).success).toBe(true);
+    expect(proposalSchema.safeParse({ ...linked, documentDelivery: { ...linked.documentDelivery, folderNames: { tctDocument: 'Title' } } }).success).toBe(false);
+  });
+
   it('uses the same rules for page progression and submission', () => {
     const complete = proposal();
     expect([isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete].every(check => check(complete))).toBe(true);
@@ -200,6 +240,14 @@ describe('partner applications', () => {
     expect(isPartnerFormDataValid({ ...partner('supplier'), category: '' }, 'supplier')).toBe(false);
   });
 
+  it('accepts the supplier catalog and consultant credentials by shared folder', () => {
+    const supplier = { ...partner('supplier'), catalog: null, documentDelivery: { mode: 'link' as const, sharedFolderUrl: 'https://1drv.ms/f/example', folderNames: { catalog: 'Catalog' } } };
+    expect(isPartnerFormDataValid(supplier, 'supplier')).toBe(true);
+    const consultant = { ...partner('consultant'), prcLicense: null, ptrLicense: null,
+      documentDelivery: { mode: 'link' as const, sharedFolderUrl: 'https://drive.google.com/drive/folders/credentials', folderNames: { prcLicense: 'PRC' } } };
+    expect(isPartnerFormDataValid(consultant, 'consultant')).toBe(true);
+  });
+
   it('requires builder specialty and license link', () => {
     expect(isPartnerFormDataValid({ ...partner('builder'), specialty: '' }, 'builder')).toBe(false);
     expect(isPartnerFormDataValid({ ...partner('builder'), licenseLink: '' }, 'builder')).toBe(false);
@@ -220,6 +268,14 @@ describe('career applications', () => {
     expect(getRequiredDocumentFields('Apprenticeship / Junior Architect', 'apprenticeship')).toEqual(['resumeFile']);
     expect(careerSchema.safeParse({ ...career('studioRegulars'), tinIdFile: null }).success).toBe(false);
     expect(careerSchema.safeParse({ ...career('apprenticeship'), validIdFile: null, tinIdFile: null, portfolioLink: '', coverVideoLink: '' }).success).toBe(true);
+  });
+
+  it('accepts the required career documents by shared folder', () => {
+    const linked = { ...career('studioRegulars'), resumeFile: null, validIdFile: null, tinIdFile: null,
+      documentDelivery: { mode: 'link', sharedFolderUrl: 'https://www.icloud.com/iclouddrive/example',
+        folderNames: { resumeFile: 'Resume', validIdFile: 'ID', tinIdFile: 'Tax' } } };
+    expect(careerSchema.safeParse(linked).success).toBe(true);
+    expect(careerSchema.safeParse({ ...linked, documentDelivery: { ...linked.documentDelivery, sharedFolderUrl: 'https://example.com/files' } }).success).toBe(false);
   });
 
   it('rejects incomplete addresses and emergency contact', () => {

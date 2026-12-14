@@ -71,6 +71,46 @@ test.describe('public intake forms', () => {
     }
   });
 
+  test('document modal confirms dirty mode changes and closing', async ({ page }) => {
+    await page.goto('/contact/partner-with-us/builder');
+    await page.getByRole('button', { name: 'Add Documents' }).click();
+    const modal = page.getByRole('dialog', { name: 'Documents' });
+    await expect(modal.getByText('0 MB / 4 MB')).toBeVisible();
+    await modal.getByRole('switch').check();
+    await modal.getByLabel('Shared folder link').fill('https://drive.google.com/drive/folders/example');
+    await modal.getByLabel('SEC Registration').fill('Registrations');
+    await modal.getByRole('switch').click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText('Switching methods will clear');
+    await confirm.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(modal.getByLabel('Shared folder link')).toHaveValue('https://drive.google.com/drive/folders/example');
+    await modal.getByRole('button', { name: 'Close documents' }).click();
+    await expect(confirm).toContainText('Discard your unsaved document changes');
+    await confirm.getByRole('button', { name: 'Keep editing' }).click();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'Keep editing' }).click();
+    await page.mouse.click(5, 5);
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(modal).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add Documents' }).click();
+    await modal.getByRole('switch').check();
+    await modal.getByLabel('Shared folder link').fill('https://drive.google.com/drive/folders/example');
+    await modal.getByLabel('SEC Registration').fill('Registrations');
+    await modal.getByRole('button', { name: 'Save Documents' }).click();
+    await page.getByRole('button', { name: 'Add Documents' }).click();
+    await expect(modal.getByLabel('Shared folder link')).toHaveValue('https://drive.google.com/drive/folders/example');
+    await expect(modal.getByLabel('SEC Registration')).toHaveValue('Registrations');
+    await modal.getByLabel('SEC Registration').fill('Edited folder');
+    await modal.getByRole('switch').click();
+    await expect(confirm).toContainText('Switching methods will clear');
+    await confirm.getByRole('button', { name: 'Clear and switch' }).click();
+    await expect(modal.getByText('0 MB / 4 MB')).toBeVisible();
+    await modal.getByRole('switch').click();
+    await expect(modal.getByLabel('SEC Registration')).toHaveValue('Registrations');
+  });
+
   test('other partner modal actions require their visible fields', async ({ page }) => {
     await page.goto('/contact/partner-with-us/builder');
     for (const modal of [
@@ -369,6 +409,40 @@ test.describe('public intake forms', () => {
     await expect(page.getByRole('button', { name: 'Next Step' })).toBeEnabled();
   });
 
+  test('proposal: saves a shared folder and document folder names', async ({ page }, testInfo) => {
+    const address = {
+      country: 'Philippines', regionCode: '130000000', regionName: 'National Capital Region',
+      provinceCode: '137400000', provinceName: 'Metro Manila', cityCode: '137404000', cityName: 'Quezon City',
+      barangayCode: '137404001', barangayName: 'Bagong Pag-asa', addressLine: '123 Example St',
+    };
+    const person = { firstName: 'Alex', lastName: 'Santos', contactNo: '09171234567', email: 'alex@example.com' };
+    await page.addInitScript((request) => localStorage.setItem('proposal-form', JSON.stringify(request)), {
+      businessEntity: 'Business', businessName: 'Linked Proposal', landline: '0212345678', clientAddress: address,
+      principalDecisionMakers: [person], authorizedRepresentatives: [person],
+      category: 'Shelter', typology: 'Tiny Living', projectType: 'New Structure',
+      services: 'Comprehensive Services', scope: 'Comprehensive Design Services',
+      propertyAreaType: 'tla', propertyAreaSize: '100', projectAddress: address, mapCoordinates: null,
+      constructionBudget: '1M-3M', targetDate: '2027-01-01', attachments: [], hasProjectManager: 'No',
+    });
+    await page.goto('/contact/case-study-house/request-a-proposal');
+    const nextSteps = testInfo.project.name === 'mobile-chromium' ? 3 : 1;
+    for (let step = 0; step < nextSteps; step += 1) await page.getByRole('button', { name: 'Next Step' }).click();
+    await page.getByRole('button', { name: 'Add Documents' }).click();
+    const modal = page.getByRole('dialog', { name: 'Documents' });
+    await modal.getByRole('switch').check();
+    await modal.getByLabel('Shared folder link').fill('https://drive.google.com/drive/folders/proposal');
+    await modal.getByLabel('TCT / OCT / CCT').fill('Land title');
+    await modal.getByLabel('Lot Plan / Lease Plan').fill('Plans');
+    await modal.getByLabel('Deed of Restrictions').fill('Restrictions');
+    await modal.getByRole('button', { name: 'Save Documents' }).click();
+    await expect(page.getByRole('button', { name: 'Submit Proposal' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Submit Proposal' }).click();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1') || '[]'));
+    expect(saved).toHaveLength(1);
+    expect(saved[0].files).toHaveLength(0);
+    expect(saved[0].details.documentDelivery).toMatchObject({ mode: 'link', sharedFolderUrl: 'https://drive.google.com/drive/folders/proposal', folderNames: { tctDocument: 'Land title', lotPlanDocument: 'Plans', dorDocument: 'Restrictions' } });
+  });
+
   test('proposal: uploads required documents and saves a complete local request', async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     const address = {
@@ -405,13 +479,20 @@ test.describe('public intake forms', () => {
     expect(Math.abs(nextWidth - submitWidth)).toBeLessThan(1);
     expect(Math.abs(backPosition.width - submitWidth)).toBeLessThan(1);
     expect(Math.abs(backPosition.left - backPosition.footerLeft)).toBeLessThan(1);
-    const uploads = page.locator('input[type="file"]');
+    await page.getByRole('button', { name: 'Add Documents' }).click();
+    const proposalModal = page.getByRole('dialog', { name: 'Documents' });
+    const uploads = proposalModal.locator('input[type="file"]');
+    const progressRing = proposalModal.locator('svg circle').nth(1);
+    const startingOffset = Number(await progressRing.getAttribute('stroke-dashoffset'));
     const pdf = await PDFDocument.create();
     pdf.addPage();
     const pdfBytes = Buffer.from(await pdf.save());
     for (let index = 1; index <= 3; index += 1) {
       await uploads.nth(index).setInputFiles({ name: `document-${index}.pdf`, mimeType: 'application/pdf', buffer: pdfBytes });
     }
+    await expect.poll(async () => Number(await progressRing.getAttribute('stroke-dashoffset'))).toBeLessThan(startingOffset);
+    await expect(page.getByRole('dialog', { name: 'Documents' }).getByText(/MB \/ 4 MB/)).toBeVisible();
+    await page.getByRole('dialog', { name: 'Documents' }).getByRole('button', { name: 'Save Documents' }).click();
     expect(await page.evaluate(() => localStorage.getItem('proposal-form')?.includes('data:application/pdf'))).toBe(false);
     await expect(submit).toBeEnabled();
     await submit.click();

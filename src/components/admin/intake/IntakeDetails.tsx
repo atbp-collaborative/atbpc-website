@@ -32,6 +32,7 @@ const LABELS: Record<string, string> = {
   regionName: 'Region', provinceName: 'Province', cityName: 'City / municipality', barangayName: 'Barangay',
   addressLine: 'Street / unit address', streetAddress: 'Street address', mapLink: 'Map link',
   landline: 'Landline', description: 'Description', type: 'Type',
+  sharedFolderUrl: 'Shared folder link',
   country: 'Country', email: 'Email address', facebook: 'Facebook', instagram: 'Instagram',
 };
 
@@ -66,7 +67,8 @@ const GROUPS: Record<IntakeKind, { title: string; keys: string[] }[]> = {
   ],
 };
 
-function labelFor(key: string) {
+function labelFor(key: string): string {
+  if (key.endsWith('Folder')) return `${labelFor(key.slice(0, -6))} folder`;
   return LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase());
 }
 
@@ -87,7 +89,7 @@ function isMeaningful(value: unknown): boolean {
 
 function visibleEntries(value: Record<string, unknown>): Field[] {
   return Object.entries(value).filter(([key, item]) => {
-    if (FILE_KEYS.has(key) || key === 'content') return false;
+    if (FILE_KEYS.has(key) || key === 'content' || key === 'documentDelivery') return false;
     if (key.endsWith('Code') && isMeaningful(value[`${key.slice(0, -4)}Name`])) return false;
     return isMeaningful(item);
   });
@@ -99,9 +101,16 @@ function buildGroups(record: IntakeRecord): Group[] {
     group.keys.forEach(key => used.add(key));
     return { title: group.title, fields: group.keys.flatMap(key => isMeaningful(record.details[key]) ? [[key, record.details[key]] as Field] : []) };
   }).filter(group => group.fields.length > 0);
+  const delivery = record.details.documentDelivery as { mode?: string; sharedFolderUrl?: string; folderNames?: Record<string, string> } | undefined;
+  if (delivery?.mode === 'link' && delivery.sharedFolderUrl) {
+    groups.push({ title: 'Shared documents', fields: [
+      ['sharedFolderUrl', delivery.sharedFolderUrl],
+      ...Object.entries(delivery.folderNames || {}).filter(([, value]) => Boolean(value?.trim())).map(([key, value]) => [`${key}Folder`, value] as Field),
+    ] });
+  }
   const other = visibleEntries(record.details).filter(([key]) => !used.has(key));
   if (other.length) groups.push({ title: 'Other details', fields: other });
-  groups.push({ title: `Files (${record.files.length})`, fields: [], files: true });
+  if (record.files.length || delivery?.mode !== 'link') groups.push({ title: `Files (${record.files.length})`, fields: [], files: true });
   return groups;
 }
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EMPTY_PH_ADDRESS, PhAddress } from '@/components/forms/form-fields/types';
 import { hasMinText, isPhoneValid, isTextAreaValid, normalizePhone } from './inputValidation';
 import { MAX_PROPOSAL_ATTACHMENTS, STANDARD_MAX_FILE_BYTES } from './fileValidation';
+import { DocumentDelivery, EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from './documents';
 
 const filled = (value?: string | null) => Boolean(value?.trim());
 
@@ -20,6 +21,14 @@ const documentSchema = z.object({
   size: z.number().max(STANDARD_MAX_FILE_BYTES),
   content: z.string().min(1),
 });
+const uploadedDocumentSchema = z.union([documentSchema, z.custom<File>(value => typeof File !== 'undefined' && value instanceof File && value.size <= STANDARD_MAX_FILE_BYTES)]);
+const proposalDocumentFields = [
+  { name: 'attachments', label: 'References / attachments', accept: '.pdf', multiple: true },
+  { name: 'tctDocument', label: 'TCT / OCT / CCT', required: true, accept: '.pdf' },
+  { name: 'lotPlanDocument', label: 'Lot Plan / Lease Plan', required: true, accept: '.pdf' },
+  { name: 'dorDocument', label: 'Deed of Restrictions', required: true, accept: '.pdf' },
+];
+export const getProposalDocumentFields = () => proposalDocumentFields;
 
 export const personSchema = z.object({
   firstName: z.string().trim().min(1, 'Given name is required'),
@@ -78,13 +87,18 @@ const additionalSchema = z.object({
   
   superstitions: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 
-  tctDocument: documentSchema,
-  lotPlanDocument: documentSchema,
-  dorDocument: documentSchema,
+  tctDocument: uploadedDocumentSchema.optional(),
+  lotPlanDocument: uploadedDocumentSchema.optional(),
+  dorDocument: uploadedDocumentSchema.optional(),
+  documentDelivery: z.any().optional(),
 
   hasProjectManager: z.string().min(1, 'Project manager declaration is required'),
   additionalInfo: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 }).superRefine((data, ctx) => {
+  if (!isDocumentSetValid(proposalDocumentFields, data.documentDelivery,
+      { attachments: data.attachments, tctDocument: data.tctDocument, lotPlanDocument: data.lotPlanDocument, dorDocument: data.dorDocument })) {
+    ctx.addIssue({ code: 'custom', message: 'Complete the required documents or shared folder information', path: ['documentDelivery'] });
+  }
   if (data.hasProjectManager === 'Yes' && !isTextAreaValid(data.additionalInfo, true)) {
     ctx.addIssue({ code: 'custom', message: 'Project manager or builder details are required', path: ['additionalInfo'] });
   }
@@ -128,6 +142,7 @@ export const defaultProposalFormData: ProposalFormData = {
   constructionBudget: '',
   targetDate: '',
   attachments: [],
+  documentDelivery: { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} } as DocumentDelivery,
   superstitions: '',
   hasProjectManager: '',
   additionalInfo: '',

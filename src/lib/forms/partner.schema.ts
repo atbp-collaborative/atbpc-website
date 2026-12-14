@@ -2,6 +2,7 @@ import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/for
 import { isAddressComplete } from '@/lib/forms/career.schema';
 import { z } from 'zod';
 import { hasMinText, hasOptionalMinText, isHttpUrl, isOptionalHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle } from './inputValidation';
+import { DocumentDelivery, DocumentField, EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from './documents';
 
 export type PartnerFormVariant = 'supplier' | 'builder' | 'consultant';
 
@@ -162,6 +163,7 @@ export const PARTNER_FORM_INITIAL_DATA = {
   philgepsRegistration: null as File | null,
   prcLicense: null as File | null,
   ptrLicense: null as File | null,
+  documentDelivery: { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} } as DocumentDelivery,
 };
 
 export type PartnerFormData = typeof PARTNER_FORM_INITIAL_DATA;
@@ -193,6 +195,7 @@ export const partnerSchema = z.object({
   philgepsRegistration: z.any().optional(),
   prcLicense: z.any().optional(),
   ptrLicense: z.any().optional(),
+  documentDelivery: z.any().optional(),
 }).superRefine((data, context) => {
   if (!isPartnerFormDataValid(data, data.variant)) {
     context.addIssue({ code: 'custom', message: 'Complete the required partner application fields' });
@@ -216,6 +219,21 @@ export function isPartnerContactValid(item?: PartnerContact | null): boolean {
   return isPhoneValid(item.number) && hasMinText(item.description);
 }
 
+export function getPartnerDocumentFields(variant: PartnerFormVariant): DocumentField[] {
+  const fields: DocumentField[] = [
+    { name: 'secRegistration', label: 'SEC Registration', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+    { name: 'birRegistration', label: 'BIR Registration', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+    { name: 'dtiRegistration', label: 'DTI Registration', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+    { name: 'philgepsRegistration', label: 'PhilGEPS Registration', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+  ];
+  if (variant === 'consultant') fields.push(
+    { name: 'prcLicense', label: 'PRC License', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+    { name: 'ptrLicense', label: 'PTR License', accept: '.pdf,.jpg,.jpeg,.gif,.png' },
+  );
+  if (variant === 'supplier') fields.push({ name: 'catalog', label: 'Catalog', required: true, accept: '.pdf' });
+  return fields;
+}
+
 export function isPartnerDocumentsValid(
   docs: {
     secRegistration?: any;
@@ -224,10 +242,15 @@ export function isPartnerDocumentsValid(
     philgepsRegistration?: any;
     prcLicense?: any;
     ptrLicense?: any;
+    catalog?: any;
+    documentDelivery?: DocumentDelivery;
   },
   variant: PartnerFormVariant
 ): boolean {
-  return variant !== 'consultant' || Boolean(docs.prcLicense || docs.ptrLicense);
+  if (variant === 'builder') return true;
+  const files = Object.fromEntries(getPartnerDocumentFields(variant).map(field => [field.name, docs[field.name as keyof typeof docs]]));
+  return isDocumentSetValid(getPartnerDocumentFields(variant), docs.documentDelivery, files,
+    variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : []);
 }
 
 type PartnerValidationData = Pick<PartnerFormData, 'companyName' | 'firstName' | 'lastName' | 'message' | 'addresses' | 'emails' | 'contacts'> & Partial<PartnerFormData>;
@@ -243,7 +266,7 @@ export function isPartnerFormDataValid(data: PartnerValidationData, variant: Par
     data.emails.length > 0 && data.emails.every(isPartnerEmailValid) &&
     data.contacts.length > 0 && data.contacts.every(isPartnerContactValid) &&
     isPartnerDocumentsValid(data, variant) &&
-    (variant !== 'supplier' || (hasText(data.category) && Boolean(data.catalog))) &&
+    (variant !== 'supplier' || hasText(data.category)) &&
     (variant !== 'builder' || (hasText(data.specialty) && hasMinText(data.licenseLink))) &&
     (variant !== 'consultant' || hasText(data.specialty))
   );

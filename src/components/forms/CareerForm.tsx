@@ -14,7 +14,8 @@ import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { EmergencyContactModal } from '@/components/modals/EmergencyContactModal';
-import { DocumentsModal } from '@/components/modals/DocumentsModal';
+import { CentralizedDocumentsModal } from '@/components/modals/CentralizedDocumentsModal';
+import { EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from '@/lib/forms/documents';
 import { FacultyContactModal } from '@/components/modals/FacultyContactModal';
 import { Role, RoleTrack } from '@/types';
 import { isHttpUrl, isPhoneValid, isUrlOrHandle, normalizePhone } from '@/lib/forms/inputValidation';
@@ -193,6 +194,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
         nextData.prcIdFile = null;
         nextData.validIdFile = null;
         nextData.tinIdFile = null;
+        nextData.documentDelivery = { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} };
       }
 
       if (name === 'structure') {
@@ -208,6 +210,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
         nextData.prcIdFile = null;
         nextData.validIdFile = null;
         nextData.tinIdFile = null;
+        nextData.documentDelivery = { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} };
 
         // Auto-populate jobDescription from Supabase role description
         const matchedRole = roles.find(
@@ -229,9 +232,9 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
   const isDocumentsComplete = () => {
     const structure = formData.structure;
     if (!structure) return false;
-    const requiredList = getRequiredDocumentFields(structure, formType);
-    if (requiredList.length === 0) return false;
-    return requiredList.every((fieldName) => Boolean((formData as any)[fieldName]));
+    const documentFields = getDocumentFieldsForStructure(structure, formType);
+    return isDocumentSetValid(documentFields, formData.documentDelivery,
+      Object.fromEntries(documentFields.map(field => [field.name, formData[field.name as keyof CareerFormData] as File | null])));
   };
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -366,7 +369,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                     if (formData.structure) {
                       const allDocs = getDocumentFieldsForStructure(formData.structure, formType);
                       allDocs.forEach((f) => {
-                        if ((formData as any)[f.name]) {
+                        if (formData.documentDelivery.mode === 'link' ? formData.documentDelivery.folderNames[f.name]?.trim() : (formData as any)[f.name]) {
                           uploadedCount++;
                           if (f.required) requiredUploadedCount++;
                         }
@@ -575,13 +578,23 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
         isDarkMode={isDarkMode}
       />
 
-      <DocumentsModal
+      <CentralizedDocumentsModal
         isOpen={showDocumentsModal}
         onClose={() => setShowDocumentsModal(false)}
-        formData={formData}
-        formType={formType}
-        onChange={handleChange}
+        title="Documents"
+        fields={getDocumentFieldsForStructure(formData.structure, formType)}
+        initialValue={{ delivery: formData.documentDelivery, files: Object.fromEntries(
+          getDocumentFieldsForStructure(formData.structure, formType).map(field => [field.name, formData[field.name as keyof CareerFormData] as File | null])
+        ) }}
+        onSave={({ delivery, files }) => setFormData(prev => {
+          const next = { ...prev, documentDelivery: delivery };
+          for (const field of getDocumentFieldsForStructure(prev.structure, formType)) {
+            (next as any)[field.name] = files[field.name] || null;
+          }
+          return next;
+        })}
         isDarkMode={isDarkMode}
+        saveLabel="Confirm"
       />
 
       <FacultyContactModal

@@ -6,7 +6,9 @@ import { FileFieldConfig, FieldRenderProps } from './types';
 import { getFieldThemeStyles } from './fieldStyles';
 import { CATALOG_MAX_FILE_BYTES, STANDARD_MAX_FILE_BYTES, validateUpload } from '@/lib/forms/fileValidation';
 
-type FileUploadFieldProps = Omit<FileFieldConfig, 'type'> & { type?: FileFieldConfig['type'] } & FieldRenderProps<File | null>;
+type FileUploadFieldProps = Omit<FileFieldConfig, 'type'> & {
+  type?: FileFieldConfig['type']; maxBytes?: number; canAcceptFile?: (file: File) => string | null;
+} & FieldRenderProps<File | { name: string; size: number; type: string } | null>;
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
@@ -29,13 +31,15 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   isDarkMode,
   theme = 'neutral',
   variant = 'default',
+  maxBytes,
+  canAcceptFile,
 }) => {
   const styles = getFieldThemeStyles(theme, isDarkMode);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const acceptFile = async (file: File) => {
-    const error = await validateUpload(file, accept, name === 'catalog' ? CATALOG_MAX_FILE_BYTES : STANDARD_MAX_FILE_BYTES);
+    const error = await validateUpload(file, accept, maxBytes ?? (name === 'catalog' ? CATALOG_MAX_FILE_BYTES : STANDARD_MAX_FILE_BYTES)) || canAcceptFile?.(file);
     if (error) {
       const labelText = typeof label === 'string' ? label : name;
       alert(`${labelText}: ${error}`);
@@ -92,7 +96,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           <div className={`flex items-center ${isCompact ? 'gap-2 w-full' : 'flex-col space-y-1 w-full'}`}>
             <Upload size={14} className={`shrink-0 opacity-70 ${!isCompact && 'mx-auto'}`} />
             <p className={`${isCompact ? 'text-caption truncate' : 'text-micro font-archivo leading-tight'} font-medium opacity-80`}>
-              {dropHint} <span className={`${isCompact ? 'inline' : 'block'} opacity-60 ${isCompact ? '' : 'text-micro font-archivo'}`}>{typeHint || '(PDF only)'} · max {name === 'catalog' ? '100' : '5'} MB</span>
+              {dropHint} <span className={`${isCompact ? 'inline' : 'block'} opacity-60 ${isCompact ? '' : 'text-micro font-archivo'}`}>{typeHint || '(PDF only)'} · max {maxBytes ? maxBytes / (1024 * 1024) : name === 'catalog' ? '100' : '5'} MB</span>
             </p>
           </div>
         )}

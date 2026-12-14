@@ -12,7 +12,7 @@ import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButt
 import { MultiAddressModal } from '@/components/modals/MultiAddressModal';
 import { MultiEmailModal } from '@/components/modals/MultiEmailModal';
 import { MultiContactModal } from '@/components/modals/MultiContactModal';
-import { MultiRegistrationModal } from '@/components/modals/MultiRegistrationModal';
+import { CentralizedDocumentsModal } from '@/components/modals/CentralizedDocumentsModal';
 import { SocialMediaModal } from '@/components/modals/SocialMediaModal';
 import {
   getPartnerFormFields,
@@ -25,7 +25,9 @@ import {
   isPartnerDocumentsValid,
   isPartnerSocialValid,
   isPartnerFormDataValid,
+  getPartnerDocumentFields,
 } from '@/lib/forms/partner.schema';
+import { hasDocumentFile, isFolderName } from '@/lib/forms/documents';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
@@ -116,10 +118,10 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
   const isDocumentsAccomplished = variant === 'consultant'
     ? isPartnerDocumentsValid(formData, variant)
-    : Boolean(
-        formData.secRegistration || formData.birRegistration || formData.dtiRegistration ||
-        formData.philgepsRegistration || formData.prcLicense || formData.ptrLicense
-      );
+    : ['secRegistration', 'birRegistration', 'dtiRegistration', 'philgepsRegistration'].some(name =>
+      formData.documentDelivery.mode === 'link' ? isFolderName(formData.documentDelivery.folderNames[name]) :
+        hasDocumentFile(formData[name as keyof PartnerFormData] as File | null));
+  const isCatalogComplete = variant === 'supplier' && isPartnerDocumentsValid(formData, variant);
   const isSocialAccomplished = isPartnerSocialValid(formData);
 
   const isFormValid = isPartnerFormDataValid(formData, variant) &&
@@ -371,10 +373,12 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <FormFieldRenderer
-                          config={{ type: 'file', name: 'catalog', label: 'Catalog', required: true, typeHint: '(PDF Only)', variant: 'compact' }}
-                          value={formData.catalog}
-                          onChange={handleFieldChange}
+                        <MultiEntryButton
+                          fieldLabel="Catalog *"
+                          label="Add Catalog"
+                          count={0}
+                          showCheck={isCatalogComplete}
+                          onClick={() => setShowRegistrationsModal(true)}
                           isDarkMode={isDarkMode}
                         />
                         <MultiEntryButton 
@@ -467,19 +471,32 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
         isDarkMode={isDarkMode}
       />
 
-      <MultiRegistrationModal
+      <CentralizedDocumentsModal
         isOpen={showRegistrationsModal}
         onClose={() => setShowRegistrationsModal(false)}
-        variant={variant}
-        initialRegistrations={{
+        title={variant === 'consultant' ? 'Documents & Licenses' : variant === 'builder' ? 'Documents' : 'Business Registrations'}
+        fields={getPartnerDocumentFields(variant)}
+        requireAnyOf={variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : []}
+        saveLabel={variant === 'supplier' ? 'Save Registrations' : 'Save Documents'}
+        initialValue={{ delivery: formData.documentDelivery, files: {
           secRegistration: formData.secRegistration,
           birRegistration: formData.birRegistration,
           dtiRegistration: formData.dtiRegistration,
           philgepsRegistration: formData.philgepsRegistration,
           prcLicense: formData.prcLicense,
           ptrLicense: formData.ptrLicense,
-        }}
-        onSave={(regs: any) => setFormData(prev => ({ ...prev, ...regs }))}
+          catalog: formData.catalog,
+        } }}
+        onSave={({ delivery, files }) => setFormData(prev => ({ ...prev,
+          documentDelivery: delivery,
+          secRegistration: files.secRegistration as File || null,
+          birRegistration: files.birRegistration as File || null,
+          dtiRegistration: files.dtiRegistration as File || null,
+          philgepsRegistration: files.philgepsRegistration as File || null,
+          prcLicense: files.prcLicense as File || null,
+          ptrLicense: files.ptrLicense as File || null,
+          catalog: files.catalog as File || null,
+        }))}
         isDarkMode={isDarkMode}
       />
 

@@ -5,6 +5,7 @@ import {
 } from "@/components/forms/form-fields/types";
 import { z } from "zod";
 import { hasMinText, hasOptionalMinText, isHttpUrl, isOptionalHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle } from './inputValidation';
+import { DocumentDelivery, EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from './documents';
 
 export interface FacultyContactInfo {
   name: string;
@@ -362,6 +363,7 @@ export const CAREER_FORM_INITIAL_DATA = {
   prcIdFile: null as File | null,
   validIdFile: null as File | null,
   tinIdFile: null as File | null,
+  documentDelivery: { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} } as DocumentDelivery,
   facultyContacts: {
     dean: { ...EMPTY_FACULTY_CONTACT },
     chairperson: { ...EMPTY_FACULTY_CONTACT },
@@ -501,6 +503,7 @@ export const careerSchema = z.object({
   prcIdFile: z.any().optional().nullable(),
   validIdFile: z.any().optional().nullable(),
   tinIdFile: z.any().optional().nullable(),
+  documentDelivery: z.any().optional(),
   facultyContacts: z.object({
     dean: facultyContactSchema,
     chairperson: facultyContactSchema,
@@ -517,10 +520,10 @@ export const careerSchema = z.object({
       }
     }
   }
-  for (const field of getDocumentFieldsForStructure(data.structure, formType)) {
-    if (field.required && !data[field.name as keyof typeof data]) {
-      context.addIssue({ code: "custom", path: [field.name], message: `${field.label} is required` });
-    }
+  const documentFields = getDocumentFieldsForStructure(data.structure, formType);
+  if (!isDocumentSetValid(documentFields, data.documentDelivery,
+      Object.fromEntries(documentFields.map(field => [field.name, data[field.name as keyof typeof data]])))) {
+    context.addIssue({ code: 'custom', path: ['documentDelivery'], message: 'Complete the required documents or shared folder information' });
   }
   if (!isAddressComplete(data.emergencyContactPerson.sameAsApplicant ? data.applicantAddress as PhAddress : data.emergencyContactPerson.address as PhAddress)) {
     context.addIssue({ code: "custom", path: ["emergencyContactPerson", "address"], message: "Complete the emergency contact address" });

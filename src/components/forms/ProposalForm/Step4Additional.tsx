@@ -1,11 +1,11 @@
 'use client';
 
-import React from 'react';
-import { ProposalFormData } from '@/lib/forms/proposal.schema';
+import React, { useState } from 'react';
+import { ProposalFormData, getProposalDocumentFields } from '@/lib/forms/proposal.schema';
 import { TextAreaField } from '@/components/forms/form-fields/TextAreaField';
-import { MultiFileUploadField } from '@/components/forms/form-fields/MultiFileUploadField';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
-import { FileUploadField } from '@/components/forms/form-fields/FileUploadField';
+import { CentralizedDocumentsModal } from '@/components/modals/CentralizedDocumentsModal';
+import { EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from '@/lib/forms/documents';
 
 interface Props {
   formData: ProposalFormData;
@@ -14,39 +14,26 @@ interface Props {
 }
 
 export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDarkMode }) => {
-  const handleDocument = (field: 'tctDocument' | 'lotPlanDocument' | 'dorDocument', file: File | null) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateField(field, { name: file.name, type: file.type, size: file.size, content: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
-  };
+  const [showDocumentsModal, setShowDocumentsModal] = useState(false);
+  const documentFiles = { attachments: formData.attachments || [], tctDocument: formData.tctDocument, lotPlanDocument: formData.lotPlanDocument, dorDocument: formData.dorDocument };
+  const documentsComplete = isDocumentSetValid(getProposalDocumentFields(), formData.documentDelivery, documentFiles);
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
         <h2 className="font-sans text-body font-bold text-space-sparkle mb-2">Step 4. Additional Information</h2>
-        <p className="text-caption opacity-60">Upload the required documents and share any extra details. Reattach files if you reload this draft.</p>
+        <p className="text-caption opacity-60">Add the required documents and share any extra details. Reattach uploaded files if you reload this draft.</p>
       </div>
 
       <div className="space-y-10">
         <div>
-          <h3 className="font-sans text-caption font-bold mb-4">4a. References & Superstitions</h3>
-          <div className="mb-6">
-            <MultiFileUploadField
-              name="attachments"
-              label="Attachments (pegs, space requirements, design direction)"
-              note="PDF only"
-              accept=".pdf"
-              value={formData.attachments || []}
-              onChange={(name, val) => updateField('attachments', val)}
-              isDarkMode={isDarkMode}
-            />
-          </div>
-          
+          <h3 className="font-sans text-caption font-bold mb-4">4a. Documents</h3>
+          <button type="button" onClick={() => setShowDocumentsModal(true)} className={`w-full rounded-xl border p-4 text-left text-caption font-medium hover:bg-space-sparkle/10 ${documentsComplete ? 'border-space-sparkle text-space-sparkle' : 'border-current/30'}`}>{documentsComplete ? 'Documents added — edit' : 'Add Documents *'}</button>
+          <p className="text-xs opacity-60 mt-2">TCT/OCT/CCT, Lot Plan / Lease Plan, and Deed of Restrictions are required. References and attachments are optional.</p>
+        </div>
+
+        <div>
+          <h3 className="font-sans text-caption font-bold mb-4">4b. References & Superstitions</h3>
           <TextAreaField
             name="superstitions"
             label="Pamahiin (Superstitions)"
@@ -56,52 +43,6 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
             isDarkMode={isDarkMode}
             rows={3}
           />
-        </div>
-
-        <div>
-          <h3 className="font-sans text-caption font-bold mb-4">4b. Documents</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <FileUploadField
-                name="tctDocument"
-                label="TCT / OCT / CCT"
-                required
-                value={formData.tctDocument as any}
-                onChange={(_, val) => handleDocument('tctDocument', val)}
-                isDarkMode={isDarkMode}
-                theme="neutral"
-                variant="compact"
-                accept=".pdf"
-              />
-            </div>
-            <div>
-              <FileUploadField
-                name="lotPlanDocument"
-                label="Lot Plan / Lease Plan"
-                required
-                value={formData.lotPlanDocument as any}
-                onChange={(_, val) => handleDocument('lotPlanDocument', val)}
-                isDarkMode={isDarkMode}
-                theme="neutral"
-                variant="compact"
-                accept=".pdf"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <FileUploadField
-                name="dorDocument"
-                label="Deed of Restrictions"
-                required
-                value={formData.dorDocument as any}
-                onChange={(_, val) => handleDocument('dorDocument', val)}
-                isDarkMode={isDarkMode}
-                theme="neutral"
-                variant="compact"
-                accept=".pdf"
-              />
-            </div>
-          </div>
-          <p className="text-xs opacity-60 mt-3 italic">TCT/OCT/CCT, Lot Plan / Lease Plan, Deed of Restriction. PDF only.</p>
         </div>
 
         <div>
@@ -144,6 +85,13 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
           )}
         </div>
       </div>
+      <CentralizedDocumentsModal isOpen={showDocumentsModal} onClose={() => setShowDocumentsModal(false)} title="Documents" fields={getProposalDocumentFields()} initialValue={{ delivery: formData.documentDelivery || EMPTY_DOCUMENT_DELIVERY, files: documentFiles }} isDarkMode={isDarkMode} onSave={({ delivery, files }) => {
+        updateField('documentDelivery', delivery);
+        updateField('attachments', (files.attachments || []) as ProposalFormData['attachments']);
+        updateField('tctDocument', files.tctDocument as ProposalFormData['tctDocument']);
+        updateField('lotPlanDocument', files.lotPlanDocument as ProposalFormData['lotPlanDocument']);
+        updateField('dorDocument', files.dorDocument as ProposalFormData['dorDocument']);
+      }} />
     </div>
   );
 };

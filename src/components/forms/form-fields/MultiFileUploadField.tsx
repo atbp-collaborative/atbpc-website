@@ -20,6 +20,8 @@ interface MultiFileUploadFieldProps {
   value: Base64File[];
   onChange: (name: string, value: Base64File[]) => void;
   isDarkMode: boolean;
+  maxBytes?: number;
+  canAcceptFile?: (file: File, pendingBytes: number) => string | null;
 }
 
 export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
@@ -30,6 +32,8 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
   value = [],
   onChange,
   isDarkMode,
+  maxBytes,
+  canAcceptFile,
 }) => {
   const styles = getFieldThemeStyles('neutral', isDarkMode);
   const [isDragging, setIsDragging] = useState(false);
@@ -43,8 +47,9 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
     }
     
     const newFiles: Base64File[] = [];
+    let pendingBytes = 0;
     for (const file of files) {
-      const error = await validateUpload(file, accept);
+      const error = await validateUpload(file, accept, maxBytes) || canAcceptFile?.(file, pendingBytes);
       if (error) {
         alert(error);
         continue;
@@ -64,6 +69,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         size: file.size,
         content: base64,
       });
+      pendingBytes += file.size;
     }
 
     if (newFiles.length > 0) {
@@ -83,7 +89,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         <label className={styles.label}>
           <span className="flex flex-col sm:flex-row sm:items-baseline">
             <span>{label}</span>
-            <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note || 'PDF only'} · max 3 files, 5 MB each</span>
+            <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note || 'PDF only'} · max 3 files{maxBytes ? `, ${maxBytes / (1024 * 1024)} MB total` : ', 5 MB each'}</span>
           </span>
         </label>
       )}
