@@ -9,7 +9,7 @@ import { careerPrivacyModalData } from '@/lib/modals/career-privacy';
 import { getCareerPrivacyFromSupabase } from '@/services/supabase/settings.service';
 import { ModalData } from '@/lib/modals/types';
 import { FormFieldRenderer, getFieldThemeStyles } from '@/components/forms/form-fields';
-import { CAREER_FORM_FIELDS, CAREER_FORM_INITIAL_DATA, CareerFormData, CareerFormType, STRUCTURE_DESCRIPTIONS, getRequiredCareerFields, getRequiredDocumentFields, getDocumentFieldsForStructure, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
+import { CAREER_FORM_FIELDS, CAREER_FORM_INITIAL_DATA, CareerFormData, CareerFormType, STRUCTURE_DESCRIPTIONS, getRequiredCareerFields, getDocumentFieldsForStructure, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
 import { saveIntakeRecord } from '@/lib/admin/intake-local';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
@@ -305,7 +305,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
 
   return (
     <div
-      className="w-full max-w-7xl flex-1 min-h-0 max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
+      className="w-full flex-1 min-h-0 max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
     >
       {/* Title Header */}
       <div className="mb-3 lg:mb-2 shrink-0 flex flex-col md:flex-row md:justify-between md:items-start gap-4 px-4 sm:px-8">
@@ -361,21 +361,8 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
               <div className={`grid grid-cols-1 ${formData.structure.includes('INT-CHED') || formData.structure.includes('Curriculum-based') ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 pt-1`}>
                 {fields.uploadRow.map((field) => {
                   if (field.name === 'resumeFile') {
-                    const requiredList = getRequiredDocumentFields(formData.structure, formType);
                     const isRoleSelected = Boolean(formData.structure);
                     
-                    let uploadedCount = 0;
-                    let requiredUploadedCount = 0;
-                    if (formData.structure) {
-                      const allDocs = getDocumentFieldsForStructure(formData.structure, formType);
-                      allDocs.forEach((f) => {
-                        if (formData.documentDelivery.mode === 'link' ? formData.documentDelivery.folderNames[f.name]?.trim() : (formData as any)[f.name]) {
-                          uploadedCount++;
-                          if (f.required) requiredUploadedCount++;
-                        }
-                      });
-                    }
-
                     const isCurriculumBased = formData.structure.includes('INT-CHED') || formData.structure.includes('Curriculum-based');
                     const facultyFilled =
                       formData.facultyContacts.dean.name &&
@@ -386,44 +373,16 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
 
                     return (
                       <React.Fragment key={field.name}>
-                        <div className="space-y-1">
-                          <label className={`${fieldStyles.label} truncate`}>
-                            Documents *
-                          </label>
+                        <div className="space-y-0.5">
+                          <span className={fieldStyles.label}>Documents *</span>
                           <button
                             type="button"
                             disabled={!isRoleSelected}
                             onClick={() => setShowDocumentsModal(true)}
                             title={!isRoleSelected ? 'Please select a Role first' : undefined}
-                            className={`w-full h-20 p-2 flex flex-col justify-center text-center border rounded-xl cursor-pointer transition-all ${
-                              !isRoleSelected
-                                ? 'opacity-50 cursor-not-allowed border-gray-300'
-                                : isDocumentsComplete()
-                                  ? 'border-space-sparkle bg-space-sparkle/5 text-space-sparkle hover:bg-space-sparkle/10'
-                                  : fieldStyles.borderColor + ' hover:opacity-80 !bg-white/80 dark:!bg-white/10'
-                            }`}
+                            className={`${fieldStyles.input} flex items-center gap-2 font-semibold cursor-pointer hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed`}
                           >
-                            <div className="flex flex-col items-center justify-center space-y-1 w-full">
-                              {isDocumentsComplete() ? (
-                                <CheckCircle size={16} className="text-space-sparkle mx-auto shrink-0" />
-                              ) : (
-                                <Upload size={14} className="opacity-70 mx-auto shrink-0" />
-                              )}
-                              <p className="text-micro font-archivo leading-tight font-medium opacity-80">
-                                {!isRoleSelected
-                                  ? 'Select a role first'
-                                  : isDocumentsComplete()
-                                    ? 'Required Documents Attached'
-                                    : uploadedCount > 0
-                                      ? `${uploadedCount} Document(s) Added`
-                                      : 'Add Documents'}
-                              </p>
-                              {isRoleSelected && (
-                                <span className="text-micro font-archivo opacity-60 block">
-                                  ({isDocumentsComplete() ? 'Complete' : `${requiredUploadedCount} / ${requiredList.length} required`})
-                                </span>
-                              )}
-                            </div>
+                            <span aria-hidden="true">+</span> Add Documents
                           </button>
                         </div>
                         {isCurriculumBased && (

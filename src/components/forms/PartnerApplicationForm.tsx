@@ -188,7 +188,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
   return (
     <div
-      className="w-full max-w-7xl h-full max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
+      className="w-full h-full max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
     >
       <div className="mb-3 shrink-0 flex flex-col md:flex-row md:justify-between md:items-start gap-4 px-4 sm:px-8">
         <div>
@@ -200,7 +200,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
           </p>
         </div>
         {isHeightConstrained && !isSubmitted && (
-          <div className="hidden md:block w-full md:w-[45%] shrink-0">
+          <div className="hidden md:block lg:hidden w-full md:w-[45%] shrink-0">
             <ActionButtons isTop />
           </div>
         )}
@@ -216,10 +216,10 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
-            className="w-full flex-1 flex flex-col lg:flex-row gap-6 min-h-0 overflow-y-auto no-scrollbar lg:overflow-hidden px-4 sm:px-8 pb-2"
+            className="w-full flex-1 flex flex-col lg:grid lg:grid-cols-2 lg:auto-rows-[minmax(min-content,1fr)] gap-6 min-h-0 overflow-y-auto no-scrollbar px-4 sm:px-8 pb-2"
           >
             {/* LEFT COLUMN */}
-            <div className={`w-full lg:w-1/2 flex flex-col ${variant === 'supplier' ? 'gap-3' : 'gap-2.5'} justify-between lg:h-full lg:overflow-hidden`}>
+            <div className={`w-full min-w-0 flex flex-col ${variant === 'supplier' ? 'gap-3' : 'gap-2.5'} justify-start`}>
               <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px]">
                 <span className="font-bold mb-1">Reminders:</span>
                 <ul className="list-disc pl-4 space-y-0.5">
@@ -256,8 +256,8 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             </div>
 
             {/* RIGHT COLUMN */}
-            <div className="w-full lg:w-1/2 flex flex-col gap-2.5 justify-between lg:h-full lg:overflow-y-auto no-scrollbar lg:pr-2">
-              <div className="flex flex-col gap-2.5 justify-between flex-1">
+            <div className="w-full min-w-0 flex flex-col gap-2.5 lg:pr-2">
+              <div className="flex flex-col gap-2.5">
                 {fields.rightColumnRowsTop.map((row, idx) => (
                   <div key={idx} className={row.length > 1 ? 'grid grid-cols-1 sm:grid-cols-4 gap-3' : ''}>
                     {row.map((field) => (
@@ -272,7 +272,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                   </div>
                 ))}
 
-                <div className="flex flex-col gap-2.5 justify-between flex-1">
+                <div className="flex flex-col gap-2.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <MultiEntryButton 
                       fieldLabel="Address *"
@@ -395,7 +395,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                 </div>
               </div>
 
-              <div className={`mt-2 md:mt-0 pt-2 md:pt-1 ${isHeightConstrained ? 'md:hidden' : ''}`}>
+              <div className={`mt-2 md:mt-0 lg:mt-auto pt-2 md:pt-1 shrink-0 ${isHeightConstrained ? 'md:hidden lg:block' : ''}`}>
                 <ActionButtons />
               </div>
             </div>

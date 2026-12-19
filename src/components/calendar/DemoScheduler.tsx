@@ -10,7 +10,8 @@ import {
 } from '@/lib/calendar/calendar-demo';
 
 interface Props {
-  state: CalendarDemoState;
+  state: CalendarDemoState | null;
+  availabilityError?: string;
   meetingType: DemoMeetingType | null;
   bookingMode?: 'timed' | 'all-day';
   mode: 'admin' | 'public';
@@ -22,7 +23,7 @@ interface Props {
   onDateRange?: (start: string, end: string) => void;
 }
 
-export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode, onSlotClick, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange }: Props) {
+export function DemoScheduler({ state, availabilityError, meetingType, bookingMode = 'timed', mode, onSlotClick, selectedDate, selectedEndDate, selectedTime, onDateClick, onDateRange }: Props) {
   const today = todayInManila();
   const firstBookableMonth = addDemoDays(today, 7).slice(0, 7);
   const [adminDate, setAdminDate] = useState(addDemoDays(today, 1));
@@ -97,6 +98,7 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
   }
 
   function dayAvailable(date: string) {
+    if (!state) return false;
     if (mode === 'admin') return date >= today && [2, 3, 4, 5].includes(demoWeekday(date));
     return bookingMode === 'all-day'
       ? meetingType === 'meet-up' && isMultipleDaysDateAllowed(date, today) && isAllDayMeetUpAvailable(state, date, date, today)
@@ -152,7 +154,7 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
             {cells.map((date, index) => {
               if (!date) return <span key={`empty-${index}`} />;
               const enabled = dayAvailable(date);
-              const hasBusy = FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, activeType));
+              const hasBusy = state && FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, activeType));
               const selected = draggedDates.length ? draggedDates.includes(date) : selectedAllDayDates.includes(date) || activeDate === date;
               return <button key={date} type="button" data-calendar-date={date} disabled={!enabled}
                 onPointerDown={(event) => { if (mode === 'public' && bookingMode === 'all-day' && enabled) { drag.current = { start: date, end: date, pointerId: event.pointerId }; setDragEnd(date); } }}
@@ -170,7 +172,9 @@ export function DemoScheduler({ state, meetingType, bookingMode = 'timed', mode,
         <div className="border-t border-black/10 p-5 dark:border-white/10 lg:border-l lg:border-t-0 sm:p-6">
           <h3 className="text-body font-semibold">{activeDate ? formatDemoDate(activeDate, { weekday: 'long', month: 'long', day: 'numeric' }) : mode === 'public' ? 'Select a Schedule' : 'Select a date'}</h3>
           <p className="mt-1 text-mini opacity-60">{mode === 'admin' ? 'Select a slot to block it for both meeting types.' : bookingMode === 'all-day' && meetingType === 'meet-up' ? 'Click or drag to choose dates. Click another date to adjust the range, or click the start date to clear it.' : 'Choose one preferred timeslot for your request. See reminders on charges.'}</p>
-          {mode === 'public' && bookingMode === 'all-day' && meetingType === 'meet-up' ? <div className="mt-5 rounded-xl border border-space-sparkle/20 p-4 text-caption">
+          {!state ? (
+            <p role="status" className="mt-5 rounded-xl border border-space-sparkle/20 p-4 text-caption">{availabilityError || 'Loading calendar availability...'}</p>
+          ) : mode === 'public' && bookingMode === 'all-day' && meetingType === 'meet-up' ? <div className="mt-5 rounded-xl border border-space-sparkle/20 p-4 text-caption">
             {selectedDate && selectedEndDate ? <p><strong>Multiple Days:</strong> {formatDemoDate(selectedDate)}{selectedEndDate !== selectedDate ? ` – ${formatDemoDate(selectedEndDate)}` : ''} · {selectedAllDayDates.length} day(s)</p> : <p>Choose any available day of the week.</p>}
             <p className="mt-2 text-mini opacity-65">The selected meet-up days and the next three working days after the last day are reserved.</p>
             {selectedDate && <button type="button" onClick={() => onDateClick?.(null)} className="mt-3 rounded-xl border border-space-sparkle/30 px-3 py-2 font-semibold text-space-sparkle transition-colors hover:bg-space-sparkle/10 cursor-pointer">Clear Dates</button>}

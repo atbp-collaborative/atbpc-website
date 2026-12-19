@@ -192,6 +192,7 @@ CREATE TABLE IF NOT EXISTS public.project_media (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id UUID NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
     media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+    orientation TEXT CHECK (media_type = 'image' AND orientation IN ('portrait', 'landscape') OR orientation IS NULL),
     url TEXT NOT NULL,
     caption TEXT,
     is_cover BOOLEAN NOT NULL DEFAULT FALSE,

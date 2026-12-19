@@ -13,23 +13,29 @@ import { Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toast } from 'sonner';
 
+const proposalSections = [
+  { id: 'contact', Component: Step1Contact, isComplete: isProposalContactComplete },
+  { id: 'services', Component: Step2Services, isComplete: isProposalServicesComplete },
+  { id: 'property', Component: Step3Property, isComplete: isProposalPropertyComplete },
+  { id: 'additional', Component: Step4Additional, isComplete: isProposalAdditionalComplete },
+];
+
 export const ProposalFormRoot: React.FC = () => {
   const { isDarkMode } = useTheme();
   const [formData, setFormData, isLoaded, clearForm] = usePersistentForm<ProposalFormData>('proposal-form', defaultProposalFormData);
-  const [currentStep, setCurrentStep] = useState(1);
+  const [activeSection, setActiveSection] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const isDesktop = useMediaQuery('(min-width: 768px)');
-  const totalSteps = isDesktop ? 2 : 4;
-  const contactComplete = isProposalContactComplete(formData);
-  const servicesComplete = isProposalServicesComplete(formData);
-  const propertyComplete = isProposalPropertyComplete(formData);
-  const additionalComplete = isProposalAdditionalComplete(formData);
-  const currentStepComplete = isDesktop
-    ? currentStep === 1 ? contactComplete && servicesComplete : propertyComplete && additionalComplete
-    : [contactComplete, servicesComplete, propertyComplete, additionalComplete][currentStep - 1];
+  const sectionsPerPage = isDesktop ? 2 : 1;
+  const pageIndex = Math.floor(activeSection / sectionsPerPage);
+  const totalSteps = Math.ceil(proposalSections.length / sectionsPerPage);
+  const currentStep = pageIndex + 1;
+  const startIndex = pageIndex * sectionsPerPage;
+  const visibleSections = proposalSections.slice(startIndex, startIndex + sectionsPerPage);
+  const currentStepComplete = visibleSections.every(section => section.isComplete(formData));
   const proposalComplete = proposalSchema.safeParse(formData).success;
 
   if (!isLoaded) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-space-sparkle opacity-60" size={32} /></div>;
@@ -39,9 +45,9 @@ export const ProposalFormRoot: React.FC = () => {
   };
 
   const handleNext = () => {
-    if (currentStepComplete) setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+    if (currentStepComplete && currentStep < totalSteps) setActiveSection(startIndex + sectionsPerPage);
   };
-  const handlePrev = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const handlePrev = () => setActiveSection(Math.max(0, startIndex - sectionsPerPage));
 
   const handleSubmit = async () => {
     setSubmitError(null);
@@ -73,21 +79,16 @@ export const ProposalFormRoot: React.FC = () => {
         </div>
         <div>
           <h2 className="font-sans text-h2 font-bold mb-2">Proposal Submitted Successfully</h2>
-          <p className="text-caption opacity-60">Prototype: this request is saved only in this browser and can be viewed in the local admin panel.</p>
+          <p className="text-caption opacity-60">Thank you for sharing your plans. You can expect a call from our team to discuss your project and the next steps.</p>
         </div>
       </div>
     );
   }
 
-  // Adjust currentStep if viewport resizes down and currentStep is out of bounds
-  if (currentStep > totalSteps) {
-    setCurrentStep(totalSteps);
-  }
-
   const stepsArray = Array.from({ length: totalSteps }, (_, i) => i + 1);
 
   return (
-    <div className="flex flex-col h-full w-full max-w-7xl mx-auto pt-0 pb-0">
+    <div className="flex flex-col h-full w-full mx-auto pt-0 pb-0">
       {/* Progress */}
       <div className="mb-6 flex space-x-2">
         {stepsArray.map(step => (
@@ -96,37 +97,13 @@ export const ProposalFormRoot: React.FC = () => {
       </div>
 
       <div className="flex-1 min-h-0 mb-4">
-        {!isDesktop ? (
-          <div className="h-full overflow-y-auto pr-4 no-scrollbar">
-            {currentStep === 1 && <Step1Contact formData={formData} updateField={updateField} isDarkMode={isDarkMode} />}
-            {currentStep === 2 && <Step2Services formData={formData} updateField={updateField} isDarkMode={isDarkMode} />}
-            {currentStep === 3 && <Step3Property formData={formData} updateField={updateField} isDarkMode={isDarkMode} />}
-            {currentStep === 4 && <Step4Additional formData={formData} updateField={updateField} isDarkMode={isDarkMode} />}
-          </div>
-        ) : (
-          <>
-            {currentStep === 1 && (
-              <div className="h-full grid grid-cols-2 gap-12">
-                <div className="h-full overflow-y-auto pr-4 no-scrollbar">
-                  <Step1Contact formData={formData} updateField={updateField} isDarkMode={isDarkMode} />
-                </div>
-                <div className="h-full overflow-y-auto pr-4 no-scrollbar">
-                  <Step2Services formData={formData} updateField={updateField} isDarkMode={isDarkMode} />
-                </div>
-              </div>
-            )}
-            {currentStep === 2 && (
-              <div className="h-full grid grid-cols-2 gap-12">
-                <div className="h-full overflow-y-auto pr-4 no-scrollbar">
-                  <Step3Property formData={formData} updateField={updateField} isDarkMode={isDarkMode} />
-                </div>
-                <div className="h-full overflow-y-auto pr-4 no-scrollbar">
-                  <Step4Additional formData={formData} updateField={updateField} isDarkMode={isDarkMode} />
-                </div>
-              </div>
-            )}
-          </>
-        )}
+        <div className={isDesktop ? 'h-full grid grid-cols-2 gap-12' : 'h-full'}>
+          {visibleSections.map(({ id, Component }) => (
+            <div key={id} className="h-full overflow-y-auto pr-4 no-scrollbar">
+              <Component formData={formData} updateField={updateField} isDarkMode={isDarkMode} />
+            </div>
+          ))}
+        </div>
         {submitError && <p className="text-red-500 text-sm mt-4">{submitError}</p>}
       </div>
 

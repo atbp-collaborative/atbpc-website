@@ -47,6 +47,8 @@ The complete database schema, security policies, role permissions, CMS collectio
 3. Copy and paste the contents of [`supabase/clean_database_reset.sql`](supabase/clean_database_reset.sql) and click **Run**.
 4. This drops and recreates the public schema, configures all tables and indexes, establishes storage buckets (`portfolio-media`) and RLS policies, and populates all initial records with zero dependency errors.
 
+Project media orientation is included in the reset file and the schema-only files. The separate [`supabase/seed_new.sql`](supabase/seed_new.sql) also adds the orientation column when missing, backfills known bundled images, and seeds their portrait/landscape classifications. No separate orientation migration is required for either seed path.
+
 ### 2. Seed Storage Images & Media
 Upload all local seed images (`supabase/seed-images/`) into your Supabase `portfolio-media` storage bucket:
 ```bash

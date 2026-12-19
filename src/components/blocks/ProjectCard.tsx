@@ -23,7 +23,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`group relative flex-shrink-0 w-full md:w-[calc(100%/var(--max-items-tablet))] lg:w-[calc(100%/var(--max-items-desktop))] aspect-[3/2] ${isFewProjects ? '3xl:aspect-[4/3]' : '3xl:aspect-[9/16]'} 3xl:max-h-[85vh] overflow-hidden rounded-none border transition-all duration-500 cursor-pointer select-none ${
+      className={`group relative flex-shrink-0 w-full md:w-[calc(100%/var(--max-items-tablet))] lg:w-[calc(100%/var(--max-items-desktop))] tablet-portrait:w-full! aspect-[3/2] ${isFewProjects ? '3xl:aspect-[4/3]' : '3xl:aspect-[9/16]'} 3xl:max-h-[85vh] overflow-hidden rounded-none border transition-all duration-500 cursor-pointer select-none ${
         isDarkMode ? 'border-space-sparkle/20 bg-vintage-charcoal/40 hover:border-white/40' : 'border-space-sparkle/15 bg-white hover:border-space-sparkle/40'
       }`}
     >
@@ -32,7 +32,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
         alt={project.title}
         fill
         priority={priority}
-        sizes="(min-width: 1024px) 410px, (min-width: 768px) 370px, 100vw"
+        sizes={`(min-width: 768px) and (max-width: 1024px) and (orientation: portrait) 100vw, (min-width: 1024px) ${100 / Math.min(totalProjects, 4.5)}vw, (min-width: 768px) ${100 / Math.min(totalProjects, 3.5)}vw, 100vw`}
         className="object-cover transition-transform duration-700 ease-in-out group-hover:scale-105"
       />
 

@@ -187,6 +187,18 @@ test.describe('public intake forms', () => {
     await expect(page.getByText('Choose a date to see available timeslots.')).toBeVisible();
   });
 
+  test('discovery: displays the calendar when availability cannot load', async ({ page }) => {
+    await page.route('**/api/calendar/availability', route => route.fulfill({
+      status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Availability is temporarily unavailable.' }),
+    }));
+    await page.goto('/contact/case-study-house/discovery-session');
+    await expect(page.getByRole('button', { name: /Choose month,/ })).toBeVisible();
+    await expect(page.getByText('Availability is temporarily unavailable.')).toBeVisible();
+    await page.locator('select[name="meetingType"]').selectOption('online');
+    await expect(page.locator('button[data-calendar-date]:enabled')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Schedule Your Session' })).toBeDisabled();
+  });
+
   test('discovery: a pending online request blocks a neighboring meet-up start', async ({ page }) => {
     let bookingDate = addDemoDays(todayInManila(), 8);
     while (!isPublicDateAllowed(bookingDate, 'online') || !isPublicDateAllowed(bookingDate, 'meet-up')) bookingDate = addDemoDays(bookingDate, 1);
@@ -390,10 +402,21 @@ test.describe('public intake forms', () => {
     await page.addInitScript((draft) => localStorage.setItem('proposal-form', JSON.stringify(draft)), {
       businessEntity: 'Private Entity', businessName: '', landline: '', authorizedRepresentatives: [{ email: 'stale-invalid-email' }],
       clientAddress: address, principalDecisionMakers: [first, second],
-      category: 'Shelter', typology: 'Tiny Living', projectType: 'New Structure',
+      category: 'Shelter', typology: 'Tiny Living', projectType: '',
     });
     await page.goto('/contact/case-study-house/request-a-proposal');
-    await expect(page.getByRole('button', { name: 'Next Step' })).toBeEnabled();
+    const next = page.getByRole('button', { name: 'Next Step' });
+    // An incomplete second section gates only the page containing it.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('select[name="projectType"]')).toBeVisible();
+    await expect(next).toBeDisabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect(next).toBeDisabled();
+    await page.locator('select[name="projectType"]').selectOption('New Structure');
+    await expect(next).toBeEnabled();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator('input[name="businessName"]')).toHaveCount(0);
 
     await page.locator('button[title="Remove decision maker"]').click();

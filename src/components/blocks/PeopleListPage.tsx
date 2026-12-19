@@ -36,7 +36,7 @@ function PeopleListPageContent({ activeFilter, footerText: initialFooter }: Peop
 
   if (isLoading) {
     return (
-      <div className="w-full flex-1 flex flex-col justify-between md:overflow-hidden px-4 sm:px-8 md:px-12 py-3 sm:py-5 select-none">
+      <div className="w-full flex-1 flex flex-col justify-between people-row:overflow-hidden px-4 sm:px-8 people-row:px-12 py-3 sm:py-5 select-none">
         <PersonCardSkeleton />
       </div>
     );
@@ -44,7 +44,7 @@ function PeopleListPageContent({ activeFilter, footerText: initialFooter }: Peop
 
   return (
     <div
-      className="w-full flex-1 flex flex-col justify-between md:overflow-hidden px-4 sm:px-8 md:px-12 py-3 sm:py-5 select-none"
+      className="w-full flex-1 flex flex-col justify-between people-row:overflow-hidden px-4 sm:px-8 people-row:px-12 py-3 sm:py-5 select-none"
     >
       <PeopleCarousel members={members} activeFilter={activeFilter} />
 
@@ -62,7 +62,7 @@ export function PeopleListPage(props: PeopleListPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="w-full flex-1 px-4 sm:px-8 md:px-12 py-3 sm:py-5">
+        <div className="w-full flex-1 px-4 sm:px-8 people-row:px-12 py-3 sm:py-5">
           <PersonCardSkeleton />
         </div>
       }

@@ -3,9 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export type ImageOrientation = 'portrait' | 'landscape';
+
 export interface ProjectMediaItem {
   id?: string;
   mediaUrl: string;
+  mediaType?: 'image' | 'video';
+  orientation?: ImageOrientation;
   caption?: string;
   isCover?: boolean;
   sortOrder?: number;
@@ -41,6 +45,7 @@ export interface Project {
   description: string;
   fullWriteup: string;
   images: string[];
+  imageOrientations?: Record<string, ImageOrientation>;
   media?: ProjectMediaItem[];
   video?: string;
   status: 'completed' | 'ongoing' | 'schematics';

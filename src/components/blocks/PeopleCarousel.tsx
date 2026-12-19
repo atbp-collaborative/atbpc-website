@@ -36,9 +36,9 @@ export const PeopleCarousel: React.FC<PeopleCarouselProps> = ({ members, activeF
   });
 
   return (
-    <div className="w-full flex-1 flex flex-col justify-between md:overflow-hidden select-none">
+    <div className="w-full flex-1 flex flex-col justify-between people-row:overflow-hidden select-none">
       <div
-        className={`shrink-0 flex items-center justify-between z-20 pb-2.5 mb-2 pt-2 md:pt-0 md:bg-transparent -mx-4 px-4 sm:-mx-8 sm:px-8 md:mx-0 md:px-0 sticky top-[var(--header-height,53px)] md:top-auto md:relative ${
+        className={`shrink-0 flex items-center justify-between z-20 pb-2.5 mb-2 pt-2 people-row:pt-0 people-row:bg-transparent -mx-4 px-4 sm:-mx-8 sm:px-8 people-row:mx-0 people-row:px-0 sticky top-[var(--header-height,53px)] people-row:top-auto people-row:relative ${
           isDarkMode ? 'bg-vintage-charcoal' : 'bg-bright-gray'
         }`}
       >
@@ -67,7 +67,7 @@ export const PeopleCarousel: React.FC<PeopleCarouselProps> = ({ members, activeF
           })}
         </div>
 
-        <div className="hidden md:flex items-center space-x-1 sm:space-x-2 shrink-0">
+        <div className="hidden people-row:flex items-center space-x-1 sm:space-x-2 shrink-0">
           <button
             onClick={() => handleScroll('left')}
             disabled={!canScrollPrev}
@@ -99,7 +99,7 @@ export const PeopleCarousel: React.FC<PeopleCarouselProps> = ({ members, activeF
         </div>
       </div>
 
-      <div className="flex-1 relative w-full md:overflow-hidden">
+      <div className="flex-1 relative w-full people-row:overflow-hidden">
         {filteredMembers.length === 0 ? (
           <div className="text-center py-12 opacity-60 text-caption sm:text-body font-light">
             No team members found in this category.
@@ -108,7 +108,7 @@ export const PeopleCarousel: React.FC<PeopleCarouselProps> = ({ members, activeF
           <div
             ref={carouselRef}
             {...dragHandlers}
-            className="md:h-full md:overflow-y-hidden md:overflow-x-auto overflow-x-hidden no-scrollbar overscroll-x-contain relative flex flex-col md:flex-row md:items-center lg:items-stretch gap-[2px] md:cursor-grab md:active:cursor-grabbing"
+            className="people-row:h-full people-row:overflow-y-hidden people-row:overflow-x-auto overflow-x-hidden no-scrollbar overscroll-x-contain relative flex flex-col people-row:flex-row people-row:items-center people-row:lg:items-stretch gap-[2px] people-row:cursor-grab people-row:active:cursor-grabbing"
           >
             {filteredMembers.map((member) => (
               <Link
@@ -117,14 +117,14 @@ export const PeopleCarousel: React.FC<PeopleCarouselProps> = ({ members, activeF
                 onClick={() => {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="group shrink-0 w-full h-auto md:w-[39%] md:h-auto lg:w-auto lg:h-full"
+                className="group shrink-0 w-full h-auto people-row:w-[39%] people-row:h-auto people-row:lg:w-auto people-row:lg:h-full"
               >
-                <div className="relative w-full h-full aspect-[1.5/1] md:aspect-[2/3] overflow-hidden">
+                <div className="relative w-full h-full aspect-[1.5/1] people-row:aspect-[2/3] overflow-hidden">
                   <PersonPortrait
                     src={member.image}
                     alt={member.name}
                     fill
-                    sizes="400px"
+                    sizes="(max-width: 1024px) and (orientation: portrait) 100vw, (max-width: 767px) 100vw, 40vw"
                     className="object-cover transition-transform duration-700 ease-in-out group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent transition-opacity duration-500" />

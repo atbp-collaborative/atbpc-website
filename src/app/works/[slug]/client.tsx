@@ -14,6 +14,8 @@ import { ROUTES, projectRoute, memberRoute } from '@/lib/navigation/routes';
 import { WORKS_CATEGORIES } from '@/lib/dummy-data/works/works';
 import { filterCategories, categoryNavItems, getFilterIcon } from '@/components/primitives/ProjectTypologiesIcons';
 import { sortProjectsCanonically } from '@/lib/projects/project-helpers';
+import { DESKTOP_NAV_QUERY } from '@/lib/navigation/breakpoints';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useCarouselScroll } from '@/hooks/useCarouselScroll';
 
 import { Button } from '@/components/primitives/buttons/Button';
@@ -137,6 +139,13 @@ function ProjectDetailContent({
     return items;
   }, [project.video, project.images]);
 
+  // Older projects may predate the orientation column. Use the browser's
+  // decoded dimensions for any image whose orientation hasn't been saved.
+  const [detectedPortraits, setDetectedPortraits] = useState<Set<string>>(() => new Set());
+  const continuous = project.images?.some(url =>
+    project.imageOrientations?.[url] === 'portrait' ||
+    (!project.imageOrientations?.[url] && detectedPortraits.has(url))
+  ) ?? false;
   const columnRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({
     columnLeft: 0,
@@ -146,11 +155,10 @@ function ProjectDetailContent({
     windowHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
   });
 
-  const [isDesktop, setIsDesktop] = useState(true);
+  const isDesktop = useMediaQuery(DESKTOP_NAV_QUERY);
 
   useEffect(() => {
     const handleResize = () => {
-      setIsDesktop(window.innerWidth >= 768);
       if (columnRef.current) {
         const rect = columnRef.current.getBoundingClientRect();
         // Keep track of viewport-relative coordinates
@@ -183,6 +191,7 @@ function ProjectDetailContent({
 
   // Auto-scroll image/video carousel every 5 seconds (stops at the last image / penultimate item if there's a video)
   useEffect(() => {
+    if (continuous) return;
     const hasVideo = mediaItems.some(item => item.type === 'video');
     const lastImageIndex = hasVideo ? mediaItems.length - 2 : mediaItems.length - 1;
 
@@ -201,49 +210,44 @@ function ProjectDetailContent({
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [currentSlideIndex, mediaItems]);
+  }, [currentSlideIndex, mediaItems, continuous]);
 
   const [isVideoExpanded, setIsVideoExpanded] = useState<boolean>(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState<boolean>(false);
   const isAnimatingRef = useRef(false);
 
   const exitExpandedVideo = () => {
-    isAnimatingRef.current = true;
     setIsVideoExpanded(false);
-    setTimeout(() => {
-      if (carouselRef.current) {
-        carouselRef.current.scrollTo({ left: currentSlideIndex * carouselRef.current.clientWidth, behavior: 'instant' });
-      }
-      setTimeout(() => {
-        isAnimatingRef.current = false;
-      }, 50);
-    }, 0);
   };
 
   const handleScroll = () => {
-    if (isVideoExpanded || isAnimatingRef.current) return;
-    if (carouselRef.current) {
-      const container = carouselRef.current;
-      const index = Math.round(container.scrollLeft / container.clientWidth);
-      if (index !== currentSlideIndex) {
-        setCurrentSlideIndex(index);
+    const track = carouselRef.current;
+    if (!track || isAnimatingRef.current || (isDesktop && isVideoExpanded)) return;
+    const slides = Array.from(track.children) as HTMLElement[];
+    const maxLeft = track.scrollWidth - track.clientWidth;
+    let index = 0;
+    if (maxLeft > 0 && track.scrollLeft >= maxLeft - 1) {
+      index = slides.length - 1;
+    } else {
+      for (let i = 1; i < slides.length; i++) {
+        if (track.scrollLeft < (slides[i - 1].offsetLeft + slides[i].offsetLeft) / 2) break;
+        index = i;
       }
     }
+    setCurrentSlideIndex(index);
   };
 
   useEffect(() => {
-    const isVideo = mediaItems[currentSlideIndex]?.type === 'video';
-    if (isVideo) {
-      isAnimatingRef.current = true;
-      setIsVideoExpanded(true);
-      setTimeout(() => {
-        isAnimatingRef.current = false;
-      }, 500); // Wait for expansion animation to settle
-    } else if (isVideoExpanded) {
-      exitExpandedVideo();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSlideIndex]);
+    setIsVideoExpanded(isDesktop && mediaItems[currentSlideIndex]?.type === 'video');
+  }, [currentSlideIndex, isDesktop, mediaItems]);
+
+  // Keep the selected slide aligned as the desktop video grows and shrinks.
+  const alignExpandedSlide = () => {
+    if (!isAnimatingRef.current) return;
+    const track = carouselRef.current;
+    const slide = track?.children[currentSlideIndex] as HTMLElement | undefined;
+    if (slide) track?.scrollTo({ left: slide.offsetLeft, behavior: 'instant' });
+  };
 
   useEffect(() => {
     if (isVideoExpanded && isDesktop) {
@@ -256,31 +260,29 @@ function ProjectDetailContent({
     };
   }, [isVideoExpanded, isDesktop]);
 
+  const goToSlide = (index: number) => {
+    const track = carouselRef.current;
+    const slide = track?.children[index] as HTMLElement | undefined;
+    if (!track || !slide) return;
+    if (isVideoExpanded) setCurrentSlideIndex(index);
+    track.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' });
+  };
+
   const nextSlide = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (!carouselRef.current) return;
-    let nextIndex = currentSlideIndex + 1;
-    if (nextIndex >= mediaItems.length) {
-      nextIndex = 0;
-    }
-    if (isVideoExpanded) setCurrentSlideIndex(nextIndex);
-    carouselRef.current.scrollTo({ left: nextIndex * carouselRef.current.clientWidth, behavior: 'smooth' });
+    e?.stopPropagation();
+    goToSlide((currentSlideIndex + 1) % mediaItems.length);
   };
 
   const prevSlide = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (!carouselRef.current) return;
-    if (currentSlideIndex === 0) return;
-    const prevIndex = currentSlideIndex - 1;
-    if (isVideoExpanded) setCurrentSlideIndex(prevIndex);
-    carouselRef.current.scrollTo({ left: prevIndex * carouselRef.current.clientWidth, behavior: 'smooth' });
-  };
-
-  const goToSlide = (index: number) => {
-    if (isVideoExpanded) setCurrentSlideIndex(index);
-    if (carouselRef.current) {
-      carouselRef.current.scrollTo({ left: index * carouselRef.current.clientWidth, behavior: 'smooth' });
+    e?.stopPropagation();
+    const track = carouselRef.current;
+    if (!track || currentSlideIndex === 0) return;
+    let previous = currentSlideIndex - 1;
+    // Multiple trailing portraits can already be visible at the right edge.
+    while (continuous && previous > 0 && (track.children[previous] as HTMLElement).offsetLeft >= track.scrollLeft - 1) {
+      previous--;
     }
+    goToSlide(previous);
   };
 
   useEffect(() => {
@@ -374,7 +376,7 @@ function ProjectDetailContent({
   return (
     <div 
       id={`project-detail-${project.id}`}
-      className={`w-full max-w-7xl mx-auto px-4 sm:px-8 py-2 select-none flex flex-col lg:flex-1 lg:min-h-0 h-auto lg:h-full justify-start overflow-y-auto ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}
+      className={`w-full mx-auto px-4 sm:px-8 py-2 select-none flex flex-col lg:flex-1 lg:min-h-0 h-auto lg:h-full justify-start overflow-y-auto ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}
     >
       <BreadcrumbButton
         label={backLabel}
@@ -388,12 +390,12 @@ function ProjectDetailContent({
         }}
       />
 
-      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 lg:flex-1 lg:min-h-0 pb-1 ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
+      <div className={`grid grid-cols-1 lg:grid-cols-[minmax(0,min(41.6667%,32rem))_minmax(0,1fr)] gap-6 lg:flex-1 lg:min-h-0 pb-1 ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
         
         {/* Carousel & CTA Container */}
-        <div ref={columnRef} className={`lg:col-span-7 lg:order-2 flex flex-col justify-start lg:h-full lg:min-h-0 min-[1440px]:!h-auto min-[1440px]:!self-start space-y-3 ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
+        <div ref={columnRef} className={`min-w-0 lg:order-2 flex flex-col justify-start lg:h-full lg:min-h-0 space-y-3 ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
           
-          <div className={`space-y-3 w-full relative lg:flex-1 min-[1440px]:!flex-none min-[1440px]:!h-auto lg:min-h-0 flex flex-col justify-start ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
+          <div className={`space-y-3 w-full relative lg:flex-1 lg:min-h-0 flex flex-col justify-start ${isVideoExpanded && isDesktop ? '!overflow-visible z-50' : 'lg:overflow-hidden'}`}>
             
               {isVideoExpanded && isDesktop && (
                 <motion.div
@@ -420,16 +422,22 @@ function ProjectDetailContent({
                   y: isVideoExpanded && isDesktop ? yRelative : 0,
                   zIndex: isVideoExpanded && isDesktop ? 110 : 10,
                 }}
+                onAnimationStart={() => { isAnimatingRef.current = isDesktop; }}
+                onUpdate={alignExpandedSlide}
+                onAnimationComplete={() => {
+                  alignExpandedSlide();
+                  isAnimatingRef.current = false;
+                }}
                 transition={{ type: 'spring', damping: 25, stiffness: 120, mass: 0.9 }}
               >
                   <div className="relative w-full h-full overflow-hidden bg-space-sparkle/5">
                     <div 
                       ref={carouselRef}
-                      className={`flex snap-x snap-mandatory no-scrollbar scroll-smooth w-full h-full ${isVideoExpanded ? 'overflow-hidden' : 'overflow-x-auto'}`}
+                      className={`relative flex no-scrollbar w-full h-full ${continuous ? 'gap-[5px]' : 'snap-x snap-mandatory'} ${isVideoExpanded ? 'overflow-hidden' : 'overflow-x-auto'}`}
                       onScroll={handleScroll}
                     >
                       {mediaItems.map((item, idx) => (
-                        <div key={idx} className="flex-none w-full h-full snap-center relative">
+                        <div key={idx} className={`flex-none h-full relative ${continuous && item.type === 'image' ? 'w-auto' : 'w-full snap-center'}`}>
                           {item.type === 'video' ? (
                             <div className="relative w-full h-full flex items-center justify-center bg-transparent overflow-hidden">
                               <VideoItem 
@@ -442,10 +450,16 @@ function ProjectDetailContent({
                             <Image
                               src={item.url}
                               alt={`${project.title} slide ${idx + 1}`}
-                              fill
+                              {...(continuous ? { width: 1024, height: 768 } : { fill: true })}
+                              loading={!continuous && !project.imageOrientations?.[item.url] ? 'eager' : undefined}
+                              onLoad={({ currentTarget }) => {
+                                if (!continuous && !project.imageOrientations?.[item.url] && currentTarget.naturalHeight > currentTarget.naturalWidth) {
+                                  setDetectedPortraits(previous => new Set(previous).add(item.url));
+                                }
+                              }}
                               sizes="(min-width: 1024px) 58vw, 100vw"
                               loader={isUnsplashUrl(item.url) ? unsplashLoader : undefined}
-                              className="object-cover pointer-events-none"
+                              className={continuous ? 'block h-full w-auto max-w-none pointer-events-none' : 'object-cover pointer-events-none'}
                               draggable={false}
                             />
                           )}
@@ -457,6 +471,7 @@ function ProjectDetailContent({
                   {/* Left/Right Buttons */}
                   {!isVideoPlaying && currentSlideIndex !== 0 && (
                   <button 
+                    aria-label="Previous project image"
                     onClick={prevSlide}
                     className="absolute left-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/70 transition-all md:opacity-0 md:group-hover/carousel:opacity-100 opacity-100 cursor-pointer z-10"
                   >
@@ -475,6 +490,7 @@ function ProjectDetailContent({
 
                   return (
                     <button 
+                      aria-label="Next project slide"
                       onClick={nextSlide}
                       className="absolute right-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/70 transition-all md:opacity-0 md:group-hover/carousel:opacity-100 opacity-100 cursor-pointer z-10"
                     >
@@ -512,13 +528,13 @@ function ProjectDetailContent({
                 type="filled"
                 label="Schedule discovery"
                 href={ROUTES.discoverySession}
-                className="font-medium py-2 text-mini flex-1"
+                className="rounded-xl! font-medium py-2 text-mini flex-1"
               />
               <Button
                 type="filled"
                 label="Request proposal"
                 href={ROUTES.requestForProposal}
-                className="font-medium py-2 text-mini flex-1"
+                className="rounded-xl! font-medium py-2 text-mini flex-1"
               />
             </div>
           </div>
@@ -526,7 +542,7 @@ function ProjectDetailContent({
 
         {/* High-End Architectural Writeup & Specs */}
         <div 
-          className={`lg:col-span-5 lg:order-1 flex flex-col justify-start lg:h-full lg:min-h-0 py-0.5 ${
+          className={`min-w-0 lg:order-1 flex flex-col justify-start lg:h-full lg:min-h-0 py-0.5 ${
             isVideoExpanded && isDesktop 
               ? '!overflow-visible z-50' 
               : 'lg:overflow-y-auto no-scrollbar lg:relative'
@@ -577,13 +593,13 @@ function ProjectDetailContent({
                 type="filled"
                 label="Schedule discovery"
                 href={ROUTES.discoverySession}
-                className="font-medium py-2 text-mini flex-1"
+                className="rounded-xl! font-medium py-2 text-mini flex-1"
               />
               <Button
                 type="filled"
                 label="Request proposal"
                 href={ROUTES.requestForProposal}
-                className="font-medium py-2 text-mini flex-1"
+                className="rounded-xl! font-medium py-2 text-mini flex-1"
               />
             </div>
           </div>
@@ -598,13 +614,13 @@ function ProjectDetailContent({
             type="filled"
             label="Schedule discovery"
             href={ROUTES.discoverySession}
-            className="font-medium py-2 text-mini flex-1"
+            className="rounded-xl! font-medium py-2 text-mini flex-1"
           />
           <Button
             type="filled"
             label="Request proposal"
             href={ROUTES.requestForProposal}
-            className="font-medium py-2 text-mini flex-1"
+            className="rounded-xl! font-medium py-2 text-mini flex-1"
           />
         </div>
       </div>
@@ -691,7 +707,7 @@ export default function WorksSlugClient({
   if (isLoading) return <ProjectCarouselSkeleton />;
 
   if (project) {
-    return <ProjectDetail project={project} members={members} />;
+    return <ProjectDetail key={project.id} project={project} members={members} />;
   }
 
   // Check if valid category
@@ -710,7 +726,7 @@ export default function WorksSlugClient({
 
   return (
     <div 
-      className="w-full max-w-7xl mx-auto px-4 sm:px-8 select-none flex flex-col flex-1 min-h-0 h-full py-2 sm:py-3 overflow-hidden justify-between space-y-3"
+      className="w-full mx-auto px-4 sm:px-8 select-none flex flex-col flex-1 min-h-0 h-full py-2 sm:py-3 overflow-hidden justify-between space-y-3"
     >
       <div className="flex-1 flex flex-col min-h-0 h-full justify-between space-y-3 sm:space-y-4 w-full overflow-hidden">
         {/* Top Area: Page Title & Subtext in ONE LINE (Aligned Left) + Homepage Carousel Dots */}
@@ -823,7 +839,7 @@ export default function WorksSlugClient({
 
             {/* Two small arrow buttons for carousel navigation */}
             {filteredProjects.length >= 4 && (
-              <div className="hidden md:flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+              <div className="hidden md:flex tablet-portrait:hidden! items-center space-x-1.5 sm:space-x-2 shrink-0">
                 <button
                   onClick={() => handleScroll('left')}
                   disabled={!canScrollPrev}
@@ -865,7 +881,7 @@ export default function WorksSlugClient({
               <div
                 ref={carouselRef}
                 {...dragHandlers}
-                className="w-full h-full overflow-y-auto md:overflow-y-hidden md:overflow-x-auto no-scrollbar overscroll-x-contain flex flex-col md:flex-row gap-[2px] items-stretch py-1 cursor-grab active:cursor-grabbing"
+                className="w-full h-full overflow-y-auto md:overflow-y-hidden md:overflow-x-auto tablet-portrait:overflow-y-auto! tablet-portrait:overflow-x-hidden! no-scrollbar overscroll-x-contain flex flex-col md:flex-row tablet-portrait:flex-col! gap-[2px] items-stretch py-1 cursor-grab active:cursor-grabbing"
                 style={{
                   '--max-items-desktop': Math.min(filteredProjects.length, 4.5),
                   '--max-items-tablet': Math.min(filteredProjects.length, 3.5),

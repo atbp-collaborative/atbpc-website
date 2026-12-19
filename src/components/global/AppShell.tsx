@@ -78,6 +78,8 @@ function AppShellInner({
     pathname.startsWith('/studio/our-people') ||
     pathname.startsWith('/our-people');
 
+  const isPeopleListing = pathname === '/studio/our-people' || pathname.startsWith('/studio/our-people/category/');
+
   const hideHeader = isStatusPath || isUnderConstruction || isAdmin;
   const hideFooter =
     pathname === '/' || isStatusPath || isUnderConstruction || isAdmin;
@@ -88,7 +90,9 @@ function AppShellInner({
       className={`${
         isFullScreenLanding && !isOurPeople
           ? 'h-screen overflow-hidden flex flex-col'
-          : isOurPeople
+          : isPeopleListing
+            ? 'min-h-dvh people-row:h-screen people-row:overflow-hidden flex flex-col'
+            : isOurPeople
             ? 'min-h-dvh md:h-screen md:overflow-hidden flex flex-col'
             : 'min-h-screen'
       } font-sans transition-colors duration-500 ease-in-out ${

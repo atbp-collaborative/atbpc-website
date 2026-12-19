@@ -884,8 +884,12 @@ export function AdminProjectsClient({
                   emptyFallbackSrc={PROJECT_PLACEHOLDER_IMAGE}
                   folder="projects"
                   onUploaded={pendingImages.track}
-                  onChange={(imgs) =>
-                    setFormData((prev) => ({ ...prev, images: imgs }))
+                  onChange={(images, orientations) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      images,
+                      imageOrientations: { ...prev.imageOrientations, ...orientations },
+                    }))
                   }
                 />
               </div>

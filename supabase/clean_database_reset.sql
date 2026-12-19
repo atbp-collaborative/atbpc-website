@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS public.project_media (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id UUID NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
     media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+    orientation TEXT CHECK (media_type = 'image' AND orientation IN ('portrait', 'landscape') OR orientation IS NULL),
     url TEXT NOT NULL,
     caption TEXT,
     is_cover BOOLEAN NOT NULL DEFAULT FALSE,
@@ -1683,8 +1684,11 @@ VALUES
 ('shared-spaces-41', 'image', 'https://kobptyhaxwpgujipwvbk.supabase.co/storage/v1/object/public/portfolio-media/projects/urban-living-1/urban-living-1-1.jpg', 'Shared Spaces Project 2 - View 8', FALSE, 70),
 ('shared-spaces-41', 'video', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'Shared Spaces Project 2 - Video Tour', FALSE, 999)
 )
-INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order)
-SELECT p.id, rm.media_type, rm.url, rm.caption, rm.is_cover, rm.sort_order
+INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order, orientation)
+SELECT p.id, rm.media_type, rm.url, rm.caption, rm.is_cover, rm.sort_order,
+       CASE WHEN rm.media_type = 'image' THEN
+         CASE WHEN rm.url LIKE '%/urban-living-2-3.jpg' THEN 'portrait' ELSE 'landscape' END
+       END
 FROM raw_media rm
 JOIN public.projects p ON p.slug = rm.project_slug;
 

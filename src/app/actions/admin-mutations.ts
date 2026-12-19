@@ -9,6 +9,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   Member,
+  ImageOrientation,
   MemberInvolvement,
   Project,
   Role,
@@ -34,7 +35,7 @@ import {
   sortProjectsCanonically,
 } from '@/lib/projects/project-helpers';
 import { getFallbackSitePages } from '@/services/supabase/cms.service';
-import { optimizeImageBuffer } from '@/lib/images/server-image-optimizer';
+import { optimizeImageBuffer, readImageOrientation } from '@/lib/images/server-image-optimizer';
 import { mapPersonRecord } from '@/services/supabase/people.service';
 import { FALLBACK_AVATAR_PORTRAIT } from '@/lib/constants/avatars';
 import { mapProjectRecord, PROJECT_SELECT_QUERY } from '@/services/supabase/projects.service';
@@ -448,6 +449,7 @@ export async function uploadProjectMediaAction(formData: FormData) {
 
     // Automatically optimize, downscale to max 1920x1920, and convert to WebP
     const optimized = await optimizeImageBuffer(rawBuffer, file.type);
+    const orientation = cleanFolder === 'projects' ? await readImageOrientation(optimized.buffer) : undefined;
     const storagePath = `${cleanFolder}/${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${optimized.ext}`;
 
     const { error: uploadError } = await supabase.storage
@@ -464,7 +466,7 @@ export async function uploadProjectMediaAction(formData: FormData) {
     }
 
     const { data } = supabase.storage.from('portfolio-media').getPublicUrl(storagePath);
-    return { success: true, url: data.publicUrl };
+    return { success: true, url: data.publicUrl, orientation };
   } catch (err: any) {
     console.error('[uploadProjectMediaAction] Exception:', err);
     return { success: false, error: err?.message || 'Failed to upload media to storage' };
@@ -541,7 +543,7 @@ export async function saveProjectAction(project: Project) {
     const isTempId = !project.id || project.id.startsWith('project-');
     const id = isExistingUuid ? project.id : isTempId ? crypto.randomUUID() : project.id;
     const { data: previousMedia, error: previousMediaError } = await supabase
-      .from('project_media').select('id, url').eq('project_id', id);
+      .from('project_media').select('id, url, orientation').eq('project_id', id);
     if (previousMediaError) return { success: false, error: previousMediaError.message };
 
     // 2. Generate or preserve a clean, human-readable slug (guaranteed never a UUID)
@@ -619,14 +621,23 @@ export async function saveProjectAction(project: Project) {
     // 5. Sanitize and Sync media gallery (auto-uploading any base64 images to Supabase Storage)
     let processedImages: string[] = [];
     let replacementMedia: Array<Record<string, unknown>> | null = null;
+    const savedOrientations: Record<string, ImageOrientation> = {};
+    const knownOrientations = new Map((previousMedia || []).map((row) => [row.url, row.orientation]));
+    async function prepareImage(rawUrl: string, index: number, mediaOrientation?: ImageOrientation) {
+      let orientation = project.imageOrientations?.[rawUrl] || mediaOrientation || knownOrientations.get(rawUrl);
+      const base64 = rawUrl.match(/^data:image\/[\w.+-]+;base64,(.+)$/);
+      if (!orientation && base64) orientation = await readImageOrientation(Buffer.from(base64[1], 'base64'));
+      const url = await uploadBase64ToStorage(rawUrl, id, index);
+      if (orientation === 'portrait' || orientation === 'landscape') savedOrientations[url] = orientation;
+      return url;
+    }
     if (project.images && Array.isArray(project.images)) {
-      processedImages = await Promise.all(
-        project.images.map((url, idx) => uploadBase64ToStorage(url, id, idx))
-      );
+      processedImages = await Promise.all(project.images.map((url, index) => prepareImage(url, index)));
       replacementMedia = processedImages.map((url, idx) => ({
           project_id: id,
           media_type: 'image',
           url,
+          orientation: savedOrientations[url] ?? null,
           caption: `${project.title} - View ${idx + 1}`,
           is_cover: idx === 0,
           sort_order: idx + 1,
@@ -635,11 +646,13 @@ export async function saveProjectAction(project: Project) {
         replacementMedia = await Promise.all(
           project.media.map(async (m, idx) => {
             const rawUrl = m.mediaUrl || (m as any).url || '';
-            const cleanUrl = await uploadBase64ToStorage(rawUrl, id, idx);
+            const mediaType = m.mediaType || 'image';
+            const cleanUrl = mediaType === 'image' ? await prepareImage(rawUrl, idx, m.orientation) : rawUrl;
             return {
               project_id: id,
-              media_type: (m as any).mediaType || 'image',
+              media_type: mediaType,
               url: cleanUrl,
+              orientation: savedOrientations[cleanUrl] ?? null,
               caption: m.caption || null,
               is_cover: Boolean(m.isCover || idx === 0),
               sort_order: m.sortOrder ?? idx + 1,
@@ -707,6 +720,7 @@ export async function saveProjectAction(project: Project) {
         typologyId,
         contractTypeId: contractTypeId || undefined,
         images: processedImages.length > 0 ? processedImages : project.images,
+        imageOrientations: savedOrientations,
       },
     };
   } catch (err: any) {

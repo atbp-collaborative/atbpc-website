@@ -200,12 +200,6 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                   Same as applicant's address
                 </label>
 
-                {sameAsApplicant && !isApplicantAddressValid && (
-                  <p className="text-micro text-amber-500 font-medium">
-                    Please complete the required address fields on the main form first, or uncheck this option to enter an address below.
-                  </p>
-                )}
-
                 {!sameAsApplicant && (
                   <AddressField
                     name="emergencyContactAddress"

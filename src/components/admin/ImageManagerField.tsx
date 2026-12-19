@@ -13,10 +13,11 @@ import { useTheme } from '@/context/ThemeContext';
 import { uploadProjectMediaAction } from '@/app/actions/admin-mutations';
 import { downscaleImageFile } from '@/lib/images/client-image-resizer';
 import { toast } from 'sonner';
+import type { ImageOrientation } from '@/types';
 
 interface ImageManagerFieldProps {
   images: string[];
-  onChange: (images: string[]) => void;
+  onChange: (images: string[], orientations?: Record<string, ImageOrientation>) => void;
   single?: boolean;
   label?: string;
   helperText?: string;
@@ -61,24 +62,23 @@ export const ImageManagerField: React.FC<ImageManagerFieldProps> = ({
         formData.append('folder', folder);
         const res = await uploadProjectMediaAction(formData);
         if (res.success && res.url) {
-          return res.url;
+          return { url: res.url, orientation: res.orientation };
         }
         throw new Error(res.error || 'Failed to upload image to Supabase Storage');
       });
 
       const outcomes = await Promise.allSettled(uploadPromises);
-      const uploadedUrls = outcomes
-        .filter((outcome): outcome is PromiseFulfilledResult<string> => outcome.status === 'fulfilled')
-        .map((outcome) => outcome.value);
+      const uploads = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
+      const uploadedUrls = uploads.map((upload) => upload.url);
+      const orientations: Record<string, ImageOrientation> = {};
+      for (const { url, orientation } of uploads) {
+        if (orientation) orientations[url] = orientation;
+      }
       onUploaded?.(uploadedUrls);
       const failed = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
       if (failed) throw failed.reason;
 
-      if (single) {
-        onChange([uploadedUrls[0]]);
-      } else {
-        onChange([...images, ...uploadedUrls]);
-      }
+      onChange(single ? uploadedUrls : [...images, ...uploadedUrls], orientations);
       toast.success(
         single
           ? 'Image uploaded successfully to cloud storage'
