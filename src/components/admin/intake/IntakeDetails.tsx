@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ChevronDown, FileText } from 'lucide-react';
+import { intakeDisplayValue } from '@/lib/admin/intake-display';
 import { IntakeKind, IntakeRecord } from '@/lib/admin/intake-local';
 
 type Field = [key: string, value: unknown];
@@ -99,7 +100,7 @@ function buildGroups(record: IntakeRecord): Group[] {
   const used = new Set<string>();
   const groups: Group[] = GROUPS[record.kind].map(group => {
     group.keys.forEach(key => used.add(key));
-    return { title: group.title, fields: group.keys.flatMap(key => isMeaningful(record.details[key]) ? [[key, record.details[key]] as Field] : []) };
+    return { title: group.title, fields: group.keys.flatMap(key => isMeaningful(record.details[key]) ? [[key, intakeDisplayValue(record.kind, key, record.details[key])] as Field] : []) };
   }).filter(group => group.fields.length > 0);
   const delivery = record.details.documentDelivery as { mode?: string; sharedFolderUrl?: string; folderNames?: Record<string, string> } | undefined;
   if (delivery?.mode === 'link' && delivery.sharedFolderUrl) {
@@ -108,7 +109,7 @@ function buildGroups(record: IntakeRecord): Group[] {
       ...Object.entries(delivery.folderNames || {}).filter(([, value]) => Boolean(value?.trim())).map(([key, value]) => [`${key}Folder`, value] as Field),
     ] });
   }
-  const other = visibleEntries(record.details).filter(([key]) => !used.has(key));
+  const other = visibleEntries(record.details).filter(([key]) => !used.has(key)).map(([key, value]) => [key, intakeDisplayValue(record.kind, key, value)] as Field);
   if (other.length) groups.push({ title: 'Other details', fields: other });
   if (record.files.length || delivery?.mode !== 'link') groups.push({ title: `Files (${record.files.length})`, fields: [], files: true });
   return groups;

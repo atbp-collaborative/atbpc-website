@@ -32,8 +32,13 @@ test('proposal columns follow breakpoints and modal exports data and uploaded fi
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await expect(page.getByRole('columnheader', { name: 'Project Site', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download Example business', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Action', exact: true })).toHaveCSS('text-align', 'center');
   await page.getByRole('button', { name: 'View Example business', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await page.mouse.click(5, 5);
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'View Example business', exact: true }).click();
   const dataButton = dialog.getByRole('button', { name: 'Download Data', exact: true });
   await dataButton.click();
   const menu = dialog.getByRole('menu', { name: 'Download data format' });
@@ -79,7 +84,8 @@ test('proposal columns follow breakpoints and modal exports data and uploaded fi
   });
   await page.getByRole('button', { name: 'View Example business', exact: true }).click();
   await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Older submissions');
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Older submissions' })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.evaluate(() => {

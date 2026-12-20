@@ -1,3 +1,4 @@
+import { capitalizeIntakeText, unbracketRole } from './intake-display';
 import type { IntakeRecord } from './intake-local';
 
 export function intakeCsv(record: IntakeRecord): string {
@@ -32,4 +33,26 @@ export function proposalCells(record: IntakeRecord): string[] {
   return [names || '—', String(record.details.businessEntity || '—'), String(record.details.constructionBudget || record.secondary || '—'),
     String(record.details.category || '—'), String(record.details.projectType || '—'),
     [address?.cityName, address?.provinceName].filter(Boolean).join(', ') || '—'];
+}
+
+/** Applicant identity and program fields shared by both application tables. */
+export function applicationCells(record: IntakeRecord): string[] {
+  const details = record.details;
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+  const program = text(details.formType || details.variant);
+  const role = text(details.role || details.structure || details.specialty || details.category) || record.tertiary || '';
+  const displayedRole = record.kind === 'application' ? unbracketRole(role) : role;
+  const programs: Record<string, string> = {
+    studioRegulars: 'Regular Programs', internship: 'Internship', apprenticeship: 'Apprenticeship',
+    supplier: 'Supplier', builder: 'Builder', consultant: 'Consultant',
+  };
+  const addresses = Array.isArray(details.addresses) ? details.addresses : [];
+  const address = (details.applicantAddress || addresses[0]) as Record<string, unknown> | undefined;
+  return [
+    [text(details.lastName), text(details.firstName)].filter(Boolean).join(', ') || record.title || '—',
+    programs[program] || program || '—',
+    ...(record.kind === 'application' ? [capitalizeIntakeText(text(details.department) || record.secondary || '—')] : []),
+    displayedRole || '—',
+    [text(address?.cityName), text(address?.provinceName)].filter(Boolean).join(', ') || '—',
+  ];
 }

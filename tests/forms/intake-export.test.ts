@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createIntakeZip } from '../../src/lib/admin/intake-files';
-import { intakeCsv, proposalCells } from '../../src/lib/admin/intake-export';
+import { applicationCells, intakeCsv, proposalCells } from '../../src/lib/admin/intake-export';
 import type { IntakeRecord } from '../../src/lib/admin/intake-local';
 
 test('ZIP retains bytes, unique safe paths, UTF-8 names and valid directory offsets', async () => {
@@ -38,4 +38,19 @@ test('proposal columns use decision makers and locality; CSV includes nested fie
   expect(csv).toContain('details.principalDecisionMakers.0.lastName');
   expect(csv).toContain('"\'=SUM(1,2)"');
   expect(csv).toContain('"A ""name"", Inc.\nSecond line"');
+});
+
+
+test('application columns use personal names, program and city/province for both intake kinds', () => {
+  const base = { id: 'test', submittedAt: '2026-12-20T01:00:00Z', folderName: 'Application-test', files: [] };
+  const career: IntakeRecord = { ...base, kind: 'application', title: 'Legacy name', secondary: 'managers', tertiary: '[Architect]', details: {
+    firstName: 'Ana', lastName: 'Cruz', formType: 'studioRegulars',
+    applicantAddress: { cityName: 'Quezon City', regionName: 'NCR', provinceName: 'Metro Manila', addressLine: 'Private street' },
+  } };
+  expect(applicationCells(career)).toEqual(['Cruz, Ana', 'Regular Programs', 'Managers', 'Architect', 'Quezon City, Metro Manila']);
+  const partner: IntakeRecord = { ...base, kind: 'partnership', title: 'Business name', secondary: 'Old specialty', details: {
+    firstName: 'Ben', lastName: 'Reyes', variant: 'consultant', specialty: 'Engineering',
+    department: 'Must not appear', addresses: [{ cityName: 'Makati', regionName: 'NCR', provinceName: 'Metro Manila' }],
+  } };
+  expect(applicationCells(partner)).toEqual(['Reyes, Ben', 'Consultant', 'Engineering', 'Makati, Metro Manila']);
 });

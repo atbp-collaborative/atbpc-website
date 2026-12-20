@@ -69,7 +69,7 @@ const LEFT_COLUMN_TOP: FieldConfig[] = [
 ];
 
 const JOB_DESCRIPTION_FIELD: FieldConfig = {
-  type: "textarea",
+  type: "div",
   name: "jobDescription",
   label: "",
   placeholder: "Job Description Here",

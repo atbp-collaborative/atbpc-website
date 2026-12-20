@@ -4,6 +4,7 @@ import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { Download, Eye, FileText, Search, Trash2, X } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
@@ -11,13 +12,13 @@ import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { useTheme } from '@/context/ThemeContext';
 import { deleteIntakeRecord, IntakeKind, IntakeRecord, readIntakeRecords } from '@/lib/admin/intake-local';
 import { IntakeDetails } from './IntakeDetails';
-import { downloadBlob, intakeCsv, proposalCells } from '@/lib/admin/intake-export';
+import { downloadBlob, applicationCells, intakeCsv, proposalCells } from '@/lib/admin/intake-export';
 import { createIntakeZip, readIntakeFiles } from '@/lib/admin/intake-files';
 
 const CONFIG: Record<IntakeKind, { title: string; columns: string[]; empty: string }> = {
   proposal: { title: 'Proposal Requests', columns: ['Requester', 'Date / Time Submitted', 'Business Type', 'Budget', 'Project Category', 'Project Type', 'Project Site'], empty: 'No proposal requests yet.' },
-  application: { title: 'Applications', columns: ['Last Name / Given Name', 'Department', 'Role', 'Date / Time Submitted'], empty: 'No applications yet.' },
-  partnership: { title: 'Partner Applications', columns: ['Business / Registered Name', 'Specialty / Product Category', 'Date / Time Submitted'], empty: 'No partner applications yet.' },
+  application: { title: 'Applications', columns: ['Name', 'Date / Time Submitted', 'Application Program', 'Department', 'Role', 'Address'], empty: 'No applications yet.' },
+  partnership: { title: 'Partner Applications', columns: ['Name', 'Date / Time Submitted', 'Application Program', 'Trade / Product Category', 'Address'], empty: 'No partner applications yet.' },
 };
 
 function submittedAt(value: string) {
@@ -25,6 +26,10 @@ function submittedAt(value: string) {
 }
 
 const PROPOSAL_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cell', 'hidden lg:table-cell', 'hidden xl:table-cell', 'hidden xl:table-cell', 'hidden xl:table-cell'];
+
+const APPLICATION_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cell', 'hidden lg:table-cell', 'hidden md:table-cell', 'hidden xl:table-cell'];
+
+const PARTNERSHIP_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cell', 'hidden md:table-cell', 'hidden xl:table-cell'];
 
 function downloadRecord(record: IntakeRecord, format: 'json' | 'csv' = 'json') {
   const blob = format === 'csv' ? new Blob([intakeCsv(record)], { type: 'text/csv;charset=utf-8' })
@@ -43,23 +48,21 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   const [downloadChoice, setDownloadChoice] = useState(false);
   const downloadControl = useRef<HTMLDivElement>(null);
   const downloadButton = useRef<HTMLButtonElement>(null);
-  const [downloadError, setDownloadError] = useState('');
   const [downloadingFiles, setDownloadingFiles] = useState(false);
   const config = CONFIG[kind];
-  const openRecord = (record: IntakeRecord, chooseDownload = false) => {
+  const columnVisibility = kind === 'proposal' ? PROPOSAL_VISIBILITY : kind === 'partnership' ? PARTNERSHIP_VISIBILITY : APPLICATION_VISIBILITY;
+  const openRecord = (record: IntakeRecord) => {
     setSelected(record);
-    setDownloadChoice(chooseDownload);
-    setDownloadError('');
+    setDownloadChoice(false);
   };
   const downloadFiles = async (record: IntakeRecord) => {
     setDownloadingFiles(true);
-    setDownloadError('');
     try {
       const files = await readIntakeFiles(record.id);
       if (!files?.length || files.length !== record.files.length) throw new Error('Uploaded file contents are unavailable in this browser. Older submissions retained file names only.');
       downloadBlob(await createIntakeZip(files), `${record.folderName}.zip`);
     } catch (error) {
-      setDownloadError(error instanceof Error ? error.message : 'Could not download files. Please try again.');
+      toast.error(error instanceof Error ? error.message : 'Could not download files. Please try again.');
     } finally { setDownloadingFiles(false); }
   };
   useEscapeDismiss(Boolean(selected), () => setSelected(null));
@@ -100,7 +103,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   }, [kind]);
 
   const visible = useMemo(() => records.filter(record =>
-    [record.title, record.secondary, record.tertiary, record.folderName, ...(kind === 'proposal' ? proposalCells(record) : [])].join(' ').toLowerCase().includes(query.toLowerCase())
+    [record.title, record.secondary, record.tertiary, record.folderName, ...(kind === 'proposal' ? proposalCells(record) : applicationCells(record))].join(' ').toLowerCase().includes(query.toLowerCase())
   ).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)), [records, query, kind]);
 
   if (isLoading || !allowed) return null;
@@ -118,47 +121,43 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         </div>
       </div>
       <div className={`rounded-xl border overflow-hidden ${surface}`}>
-        <div className="overflow-x-auto"><table className={`w-full text-left text-caption ${kind === 'proposal' ? 'table-fixed xl:table-auto' : 'min-w-[740px]'}`}>
-          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{config.columns.map((column, index) => <th key={column} scope="col" className={`px-3 py-3 font-semibold ${kind === 'proposal' ? PROPOSAL_VISIBILITY[index] : ''}`}>{column}</th>)}<th scope="col" className="w-32 px-3 py-3 font-semibold">Action</th></tr></thead>
+        <div className="overflow-x-auto"><table className="w-full text-left text-caption table-fixed xl:table-auto">
+          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{kind === 'partnership' && <th scope="col" className="hidden xl:table-cell px-3 py-3 font-semibold">Company</th>}{config.columns.map((column, index) => <th key={column} scope="col" className={`px-3 py-3 font-semibold ${columnVisibility[index]}`}>{column}</th>)}<th scope="col" className="w-24 px-3 py-3 font-semibold text-center">Action</th></tr></thead>
           <tbody className="divide-y divide-current/10">{visible.map(record => <tr key={record.id} className="hover:bg-space-sparkle/5">
-            <td className="px-3 py-4 font-medium break-words">{kind === 'proposal' ? proposalCells(record)[0] : record.title || '—'}</td>
+            {kind === 'partnership' && <td className="hidden xl:table-cell px-3 py-4 font-medium break-words">{String(record.details.companyName || record.title || '—')}</td>}
+            <td className="px-3 py-4 font-medium break-words">{kind === 'proposal' ? proposalCells(record)[0] : applicationCells(record)[0]}</td>
             {kind === 'proposal' ? <>{[submittedAt(record.submittedAt), ...proposalCells(record).slice(1)].map((value, index) => <td key={index} className={`px-3 py-4 break-words ${PROPOSAL_VISIBILITY[index + 1]}`}>{value}</td>)}</>
-              : kind === 'application' ? <><td className="px-4 py-4">{record.secondary || '—'}</td><td className="px-4 py-4">{record.tertiary || '—'}</td><td className="px-4 py-4 whitespace-nowrap">{submittedAt(record.submittedAt)}</td></>
-              : <><td className="px-4 py-4">{record.secondary || '—'}</td><td className="px-4 py-4 whitespace-nowrap">{submittedAt(record.submittedAt)}</td></>}
-            <td className="px-4 py-4"><div className="flex items-center gap-1 whitespace-nowrap">
+              : <>{[submittedAt(record.submittedAt), ...applicationCells(record).slice(1)].map((value, index) => <td key={index} className={`px-3 py-4 break-words ${columnVisibility[index + 1]}`}>{value}</td>)}</>}
+            <td className="px-4 py-4"><div className="flex items-center justify-center gap-1 whitespace-nowrap">
               <button onClick={() => openRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="View" aria-label={`View ${record.title}`}><Eye size={17} /></button>
-              <button onClick={() => kind === 'proposal' ? openRecord(record, true) : downloadRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title={kind === 'proposal' ? 'Download Data' : 'Download JSON'} aria-label={`Download ${record.title}`}><Download size={17} /></button>
               <button onClick={() => setToDelete(record)} className="p-2 rounded hover:bg-red-500/10 text-red-500" title="Delete" aria-label={`Delete ${record.title}`}><Trash2 size={17} /></button>
             </div></td>
           </tr>)}</tbody>
         </table></div>
         {visible.length === 0 && <div className="py-16 px-4 text-center opacity-60"><FileText size={30} className="mx-auto mb-3" /><p>{query ? 'No records match your search.' : config.empty}</p></div>}
       </div>
-      <p className="text-micro opacity-60">{kind === 'proposal' ? 'Records and uploaded files are saved in this browser only. Download data as JSON or CSV and uploaded files as ZIP.' : 'Prototype: records and file names live in this browser’s localStorage. Download exports JSON only; uploaded file contents are not stored.'}</p>
+      <p className="text-micro opacity-60">{kind === 'proposal' ? 'Records and uploaded files are saved in this browser only. Download data as JSON or CSV and uploaded files as ZIP.' : 'Records and uploaded files are saved in this browser only. Download data as JSON or CSV and uploaded files as ZIP. Older submissions may retain file names only.'}</p>
     </div>
 
     {selected && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSelected(null)} />
       <section role="dialog" aria-modal="true" aria-label={`${config.title} details`} className={`relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border p-5 sm:p-7 ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`}>
         <div className="flex items-start justify-between gap-4 border-b border-current/10 pb-4 mb-5"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-caption opacity-60 mt-1">{submittedAt(selected.submittedAt)} · {selected.folderName}</p></div><button onClick={() => setSelected(null)} aria-label="Close details" className="p-2 rounded hover:bg-space-sparkle/10"><X size={20} /></button></div>
         <IntakeDetails key={selected.id} record={selected} />
         <div className="flex flex-wrap justify-end items-center gap-2 mt-6">
-          {kind === 'proposal' ? <>
-            {(selected.details.documentDelivery as { mode?: string } | undefined)?.mode !== 'link' && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing files...' : 'Download Files'}</button>}
-            <div ref={downloadControl} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDownloadChoice(false); }}>
-              <button ref={downloadButton} onClick={() => setDownloadChoice(!downloadChoice)} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setDownloadChoice(true); } }} aria-haspopup="menu" aria-expanded={downloadChoice} aria-controls={downloadChoice ? 'proposal-download-formats' : undefined} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download Data</button>
-              {downloadChoice && <div id="proposal-download-formats" role="menu" aria-label="Download data format" className={`absolute right-0 bottom-full z-10 mb-2 w-48 rounded-lg border p-1 shadow-lg ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`} onKeyDown={event => {
-                const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-                const index = items.indexOf(document.activeElement as HTMLButtonElement);
-                const next = event.key === 'ArrowDown' ? (index + 1) % items.length : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : -1;
-                if (next >= 0) { event.preventDefault(); items[next]?.focus(); }
-              }}>
-                {(['json', 'csv'] as const).map(format => <button key={format} role="menuitem" onClick={() => { downloadRecord(selected, format); setDownloadChoice(false); downloadButton.current?.focus(); }} className="block w-full rounded-md px-3 py-2 text-left text-caption hover:bg-space-sparkle/10 focus-visible:bg-space-sparkle/10">Download as {format.toUpperCase()}</button>)}
-              </div>}
-            </div>
-          </> : <button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download JSON</button>}
+          {(kind === 'proposal' ? (selected.details.documentDelivery as { mode?: string } | undefined)?.mode !== 'link' : selected.files.length > 0) && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing files...' : 'Download Files'}</button>}
+          <div ref={downloadControl} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDownloadChoice(false); }}>
+            <button ref={downloadButton} onClick={() => setDownloadChoice(!downloadChoice)} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setDownloadChoice(true); } }} aria-haspopup="menu" aria-expanded={downloadChoice} aria-controls={downloadChoice ? 'intake-download-formats' : undefined} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download Data</button>
+            {downloadChoice && <div id="intake-download-formats" role="menu" aria-label="Download data format" className={`absolute right-0 bottom-full z-10 mb-2 w-48 rounded-lg border p-1 shadow-lg ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`} onKeyDown={event => {
+              const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const next = event.key === 'ArrowDown' ? (index + 1) % items.length : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : -1;
+              if (next >= 0) { event.preventDefault(); items[next]?.focus(); }
+            }}>
+              {(['json', 'csv'] as const).map(format => <button key={format} role="menuitem" onClick={() => { downloadRecord(selected, format); setDownloadChoice(false); downloadButton.current?.focus(); }} className="block w-full rounded-md px-3 py-2 text-left text-caption hover:bg-space-sparkle/10 focus-visible:bg-space-sparkle/10">Download as {format.toUpperCase()}</button>)}
+            </div>}
+          </div>
         </div>
-        {downloadError && <p role="alert" className="text-caption text-red-500 mt-3">{downloadError}</p>}
       </section>
     </div>}
     <ConfirmModal isOpen={Boolean(toDelete)} title="Delete local record?" description={`Remove ${toDelete?.title || 'this record'} from this browser's localStorage?`} confirmLabel="Delete" onCancel={() => setToDelete(null)} onConfirm={async () => { if (toDelete) { try { await deleteIntakeRecord(toDelete.id); setToDelete(null); } catch { window.alert('Could not delete this record. Please try again.'); } } }} />
