@@ -148,6 +148,8 @@ export function intakeFromRow(kind: IntakeKind, row: Record<string, any>) {
     facebook: row.facebook_url, instagram: row.instagram_url, licenseLink: row.license_link,
     profileLink: row.profile_link, mapLink: row.map_link, ...row.registration_documents,
   };
-  return intakeRecord(kind, row.id, row.created_at, { ...d,
-    documentDelivery: d.documentDelivery || row.document_delivery }, row.intake_files || []);
+  return { ...intakeRecord(kind, row.id, row.created_at, { ...d,
+    documentDelivery: d.documentDelivery || row.document_delivery }, row.intake_files || []),
+    downloadedAt: row.files_downloaded_at, purgedAt: row.files_purged_at,
+    purgeStartedAt: row.files_purge_started_at };
 }

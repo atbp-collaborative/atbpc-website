@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   CalendarDays,
+  HardDrive,
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Button } from '@/components/primitives/buttons/Button';
@@ -235,6 +236,14 @@ export function AdminDashboardClient({
         </div>
 
         {!isAuthLoading && (user?.role === 'admin' || user?.role === 'superadmin') && <DashboardSummaries cardClass={cardClass} />}
+
+        {!isAuthLoading && (user?.role === 'admin' || user?.role === 'superadmin') && <div className={`${cardClass} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+          <div className="flex items-start gap-3"><HardDrive size={24} className="text-space-sparkle shrink-0" /><div>
+            <h3 className="font-major text-h2 font-semibold lowercase">Supabase storage cleanup</h3>
+            <p className="text-caption opacity-70 mt-1">Review public uploads, download request ZIPs, and purge saved files to free storage.</p>
+          </div></div>
+          <Link href="/admin/storage-cleanup" className="flex items-center gap-2 text-caption font-semibold text-space-sparkle whitespace-nowrap hover:underline">Manage storage <ArrowRight size={16} /></Link>
+        </div>}
 
         {/* Recent Projects Table & Shortcuts Split Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

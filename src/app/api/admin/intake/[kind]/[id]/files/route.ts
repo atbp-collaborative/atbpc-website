@@ -9,9 +9,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
   const auth = await getIntakeAdmin();
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const config = INTAKE_CONFIG[kind];
-  const { data, error } = await auth.supabase.from(config.table).select('intake_files').eq('id', id).maybeSingle();
+  const { data, error } = await auth.supabase.from(config.table).select('intake_files,files_purged_at,files_purge_started_at').eq('id', id).maybeSingle();
   if (error) return NextResponse.json({ error: 'Unable to load documents.' }, { status: 503 });
   if (!data) return NextResponse.json({ error: 'Submission not found.' }, { status: 404 });
+  if (data.files_purged_at || data.files_purge_started_at) return NextResponse.json({ error: 'Files have been purged or are being purged.' }, { status: 409 });
   const files = data.intake_files as IntakeAttachment[];
   if (files.some(file => !file.path?.startsWith(`${id}/`))) return NextResponse.json({ error: 'Invalid document reference.' }, { status: 409 });
   const signed = await Promise.all(files.map(async file => {

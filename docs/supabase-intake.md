@@ -19,3 +19,13 @@ Unsubmitted forms exist only in React memory and are cleared on reload. Existing
 The `SUPABASE_SERVICE_ROLE_KEY` is used only in server code for public inserts, private uploads, and cleanup. Never expose it through a `NEXT_PUBLIC_` variable. The migration blocks direct browser inserts into the intake tables and document buckets so submissions must pass server validation.
 
 Discovery sessions continue using the existing Supabase scheduler. Its explicit development preview remains transient memory.
+
+## Storage cleanup
+
+Apply `supabase/migrations/20261220_intake_storage_cleanup.sql` after the public intake migration before deploying the storage cleanup feature. The additive migration preserves submissions and file metadata and installs the server-only download logging function.
+
+Admins and superadmins who completed MFA can open **Supabase storage cleanup** from the dashboard (`/admin/storage-cleanup`). It lists all submissions with uploaded file metadata, including purged submissions; external shared-folder links do not occupy Supabase storage and are excluded. Original file counts and sizes remain visible after purge.
+
+All Download ZIP buttons use `POST /api/admin/intake/{kind}/{id}/zip`. The server fetches every original document, creates the same deterministic ZIP and CSV summary, and atomically records the administrator ID and timestamp in `files_download_history`, updating `files_downloaded_at`. Failed preparations are not logged. This records ZIP preparation and delivery initiation, not confirmation that a browser saved it. Historical downloads before this migration cannot be inferred and show as not downloaded.
+
+`POST /api/admin/intake/{kind}/{id}/purge` requires an existing logged ZIP download. The confirmation asks the administrator to verify their saved copy. Purge removes only object paths belonging to that submission in its configured private document bucket, preserving the row, details, metadata, and download history. It records purge time and administrator ID. Downloads are blocked once purge starts. Partial storage or database failures remain retryable through the purge action; a completion notice appears only after storage removal and the status update succeed. Purged files cannot be downloaded again.

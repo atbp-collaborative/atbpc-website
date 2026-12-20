@@ -54,6 +54,17 @@ export async function readIntakeCounts(): Promise<Record<IntakeKind, number>> {
   return body.counts;
 }
 
+export async function downloadIntakeZip(record: IntakeRecord): Promise<Blob> {
+  const response = await fetch(`/api/admin/intake/${record.kind}/${record.id}/zip`, { method: 'POST' });
+  if (!response.ok) await responseJSON(response);
+  return response.blob();
+}
+
+export async function purgeIntakeFiles(record: IntakeRecord): Promise<void> {
+  await responseJSON(await fetch(`/api/admin/intake/${record.kind}/${record.id}/purge`, { method: 'POST' }));
+  window.dispatchEvent(new Event('intake-records-changed'));
+}
+
 export async function deleteIntakeRecord(kind: IntakeKind, id: string): Promise<string | undefined> {
   const result = await responseJSON(await fetch(`/api/admin/intake/${kind}/${id}`, { method: 'DELETE' }));
   window.dispatchEvent(new Event('intake-records-changed'));

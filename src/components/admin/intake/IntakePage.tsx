@@ -11,10 +11,10 @@ import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { useTheme } from '@/context/ThemeContext';
 import type { IntakeKind, IntakeRecord } from '@/lib/admin/intake';
-import { deleteIntakeRecord, readIntakeRecords, readIntakeFiles } from '@/lib/admin/intake-client';
+import { deleteIntakeRecord, readIntakeRecords, downloadIntakeZip } from '@/lib/admin/intake-client';
 import { IntakeDetails } from './IntakeDetails';
 import { downloadBlob, applicationCells, intakeCsv, proposalCells } from '@/lib/admin/intake-export';
-import { createIntakeZip, intakeZipNames } from '@/lib/admin/intake-zip';
+import { intakeZipNames } from '@/lib/admin/intake-zip';
 
 const CONFIG: Record<IntakeKind, { title: string; columns: string[]; empty: string }> = {
   proposal: { title: 'Proposal Requests', columns: ['Requester', 'Date / Time Submitted', 'Business Type', 'Budget', 'Project Category', 'Project Type', 'Project Site'], empty: 'No proposal requests yet.' },
@@ -56,9 +56,8 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   const downloadFiles = async (record: IntakeRecord) => {
     setDownloadingFiles(true);
     try {
-      const files = await readIntakeFiles(kind, record);
-      if (!files?.length || files.length !== record.files.length) throw new Error('Some uploaded documents are unavailable. Please try again.');
-      downloadBlob(await createIntakeZip(record, files), intakeZipNames(record).filename);
+      downloadBlob(await downloadIntakeZip(record), intakeZipNames(record).filename);
+      setReload(value => value + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not download files. Please try again.');
     } finally { setDownloadingFiles(false); }
@@ -120,7 +119,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
               : <>{[submittedAt(record.submittedAt), ...applicationCells(record).slice(1)].map((value, index) => <td key={index} className={`px-3 py-4 break-words ${columnVisibility[index + 1]}`}>{value}</td>)}</>}
             <td className="px-4 py-4"><div className="flex items-center justify-center gap-1 whitespace-nowrap">
               <button onClick={() => openRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="View" aria-label={`View ${record.title}`}><Eye size={17} /></button>
-              <button disabled={downloadingFiles || record.files.length === 0} onClick={() => void downloadFiles(record)} className="p-2 rounded hover:bg-space-sparkle/10 disabled:opacity-40" title={record.files.length ? 'Download ZIP' : 'No uploaded documents'} aria-label={`Download ZIP for ${record.title}`}><Download size={17} /></button>
+              <button disabled={downloadingFiles || record.files.length === 0 || !!record.purgedAt || !!record.purgeStartedAt} onClick={() => void downloadFiles(record)} className="p-2 rounded hover:bg-space-sparkle/10 disabled:opacity-40" title={record.purgedAt ? 'Files downloaded and deleted from the system' : record.purgeStartedAt ? 'File purge in progress' : record.files.length ? 'Download ZIP' : 'No uploaded documents'} aria-label={`Download ZIP for ${record.title}`}><Download size={17} /></button>
               {user?.role === 'superadmin' && <button onClick={() => setToDelete(record)} className="p-2 rounded hover:bg-red-500/10 text-red-500" title="Delete" aria-label={`Delete ${record.title}`}><Trash2 size={17} /></button>}
             </div></td>
           </tr>)}</tbody>
@@ -136,7 +135,8 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         <div className="flex items-start justify-between gap-4 border-b border-current/10 pb-4 mb-5"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-caption opacity-60 mt-1">{submittedAt(selected.submittedAt)} · {selected.folderName}</p></div><button onClick={() => setSelected(null)} aria-label="Close details" className="p-2 rounded hover:bg-space-sparkle/10"><X size={20} /></button></div>
         <IntakeDetails key={selected.id} record={selected} />
         <div className="flex flex-wrap justify-end items-center gap-2 mt-6">
-          {selected.files.length > 0 && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing ZIP...' : 'Download ZIP'}</button>}
+          {selected.purgedAt && <p className="text-caption text-emerald-600">Files have been downloaded and deleted from the system.</p>}
+          {selected.files.length > 0 && !selected.purgedAt && !selected.purgeStartedAt && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing ZIP...' : 'Download ZIP'}</button>}
           <button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download CSV</button>
         </div>
       </section>

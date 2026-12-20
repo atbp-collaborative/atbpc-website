@@ -22,6 +22,9 @@ export interface IntakeRecord {
   tertiary?: string;
   details: Record<string, unknown>;
   files: IntakeAttachment[];
+  downloadedAt?: string | null;
+  purgedAt?: string | null;
+  purgeStartedAt?: string | null;
 }
 
 export function isIntakeKind(value: string): value is IntakeKind {
