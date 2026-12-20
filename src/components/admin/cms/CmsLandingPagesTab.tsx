@@ -34,20 +34,21 @@ interface CmsLandingPagesTabProps {
 interface HubCategory {
   id: string;
   label: string;
+  tooltip: string;
   isHub: boolean;
   dividerBefore?: boolean;
 }
 
 // Ordered strictly: Homepage → Studio Hub | Our Services, Our Process → Contact Hub | Case Study House, Grow With Us, Partner With Us
 const HUB_CATEGORIES: HubCategory[] = [
-  { id: 'home', label: 'Homepage', isHub: true },
-  { id: 'studio', label: 'Studio Hub', isHub: true, dividerBefore: true },
-  { id: 'services', label: 'Our Services', isHub: false },
-  { id: 'process', label: 'Our Process', isHub: false },
-  { id: 'contact', label: 'Contact Hub', isHub: true, dividerBefore: true },
-  { id: 'case-study-house', label: 'Case Study House', isHub: false },
-  { id: 'grow-with-us', label: 'Grow With Us', isHub: false },
-  { id: 'partner-with-us', label: 'Partner With Us', isHub: false },
+  { id: 'home', label: 'Homepage', tooltip: 'Homepage', isHub: true },
+  { id: 'studio', label: 'Studio Hub', tooltip: 'Studio / Kamí', isHub: true, dividerBefore: true },
+  { id: 'services', label: 'Our Services', tooltip: 'Subpage under Studio / Kamí', isHub: false },
+  { id: 'process', label: 'Our Process', tooltip: 'Subpage under Studio / Kamí', isHub: false },
+  { id: 'contact', label: 'Contact Hub', tooltip: 'Contact / Kumustá', isHub: true, dividerBefore: true },
+  { id: 'case-study-house', label: 'Case Study House', tooltip: 'Subpage under Contact / Kumustá', isHub: false },
+  { id: 'grow-with-us', label: 'Grow With Us', tooltip: 'Subpage under Contact / Kumustá', isHub: false },
+  { id: 'partner-with-us', label: 'Partner With Us', tooltip: 'Subpage under Contact / Kumustá', isHub: false },
 ];
 
 const DEFAULT_PAGE_SUBTITLES: Record<string, string> = {
@@ -241,6 +242,7 @@ export const CmsLandingPagesTab: React.FC<CmsLandingPagesTabProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
+                title={cat.tooltip}
                 className={`px-3 py-1.5 rounded-lg text-micro whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                   cat.isHub ? 'font-bold tracking-tight' : 'font-normal opacity-90'
                 } ${

@@ -8,14 +8,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   Shield,
-  ShieldCheck,
+  Check,
   Lock,
   RotateCcw,
   Save,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
-  Sliders,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/primitives/buttons/Button';
@@ -25,7 +22,7 @@ import {
 } from '@/app/actions/super-panel-actions';
 import {
   type RbacMatrixSettings,
-  type AdminTypePermissions,
+  type RoleCrudPermission,
   DEFAULT_RBAC_PERMISSIONS,
 } from '@/lib/admin/rbac-constants';
 import { toast } from 'sonner';
@@ -36,28 +33,46 @@ interface SectionConfig {
   key: EntityKey;
   label: string;
   description: string;
+  entry: string;
 }
 
 const SECTIONS: SectionConfig[] = [
-  { key: 'people', label: 'Manage People', description: 'Directory, bios, credentials, and affiliations' },
-  { key: 'roles', label: 'Manage Roles', description: 'Organizational roles, career tracks, and assignments' },
-  { key: 'projects', label: 'Manage Projects', description: 'Works portfolio, media, and case studies' },
-  { key: 'content', label: 'Manage Content', description: 'Pages, services, stage groups, and homepage CMS' },
-  { key: 'generalInfo', label: 'Manage General Info', description: 'Legal policies, contact details, and slogans' },
+  { key: 'people', label: 'Manage People', description: 'Directory, bios, credentials, and affiliations', entry: 'a person' },
+  { key: 'roles', label: 'Manage Roles', description: 'Organizational roles, career tracks, and assignments', entry: 'a role' },
+  { key: 'projects', label: 'Manage Projects', description: 'Works portfolio, media, and case studies', entry: 'a project' },
+  { key: 'content', label: 'Manage Content', description: 'Pages, services, stage groups, and homepage CMS', entry: 'content' },
+  { key: 'generalInfo', label: 'Manage General Info', description: 'Legal policies, contact details, and slogans', entry: 'general info' },
+];
+
+const ACTIONS: { key: keyof RoleCrudPermission; label: string; verb: string; checkedClassName: string }[] = [
+  { key: 'create', label: 'Create', verb: 'add', checkedClassName: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
+  { key: 'read', label: 'View', verb: 'view', checkedClassName: 'bg-blue-500/20 text-blue-400 border-blue-500/40' },
+  { key: 'update', label: 'Modify', verb: 'modify', checkedClassName: 'bg-amber-500/20 text-amber-400 border-amber-500/40' },
+  { key: 'delete', label: 'Delete', verb: 'delete', checkedClassName: 'bg-red-500/20 text-red-400 border-red-500/40' },
 ];
 
 export const RbacPermissionsTab: React.FC = () => {
   const { isDarkMode } = useTheme();
 
   const [permissions, setPermissions] = useState<RbacMatrixSettings>(DEFAULT_RBAC_PERMISSIONS);
+  const [savedPermissions, setSavedPermissions] = useState<RbacMatrixSettings>(DEFAULT_RBAC_PERMISSIONS);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTier, setActiveTier] = useState<'admin' | 'editor'>('admin');
+
+  const isDirty = (['admin', 'editor'] as const).some((tier) =>
+    SECTIONS.some((section) =>
+      ACTIONS.some((action) =>
+        permissions[tier][section.key][action.key] !== savedPermissions[tier][section.key][action.key]
+      )
+    )
+  );
 
   const loadPermissions = async () => {
     setIsLoading(true);
     const data = await getRbacPermissionsAction();
     setPermissions(data);
+    setSavedPermissions(data);
     setIsLoading(false);
   };
 
@@ -83,14 +98,22 @@ export const RbacPermissionsTab: React.FC = () => {
   };
 
   const handleSave = async () => {
-    setIsSaving(true);
-    const res = await setRbacPermissionsAction(permissions);
-    setIsSaving(false);
+    if (isLoading || isSaving || !isDirty) return;
 
-    if (res.success) {
-      toast.success('RBAC permission policies saved successfully.');
-    } else {
-      toast.error(res.error || 'Failed to save RBAC policies.');
+    const submittedPermissions = permissions;
+    setIsSaving(true);
+    try {
+      const res = await setRbacPermissionsAction(submittedPermissions);
+      if (res.success) {
+        setSavedPermissions(submittedPermissions);
+        toast.success('Admin permissions saved successfully.');
+      } else {
+        toast.error(res.error || 'Failed to save admin permissions.');
+      }
+    } catch {
+      toast.error('Failed to save admin permissions.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -108,10 +131,10 @@ export const RbacPermissionsTab: React.FC = () => {
             Role-Based Access Control
           </span>
           <h2 className="text-h2 font-major font-bold tracking-tight lowercase">
-            rbac permissions matrix
+            Admin Permissions
           </h2>
           <p className="text-caption font-light opacity-70">
-            Define granular CRUD capabilities (Create, Read, Update, Delete) across administration sections for Admin and Editor tiers.
+            Define Create, View, Modify, and Delete permissions across administration sections for Studio Admin and Project Editor tiers.
           </p>
         </div>
 
@@ -119,6 +142,7 @@ export const RbacPermissionsTab: React.FC = () => {
           <Button
             type="ghost"
             onClick={handleResetDefaults}
+            disabled={isLoading || isSaving}
             className="text-mini px-3 py-2 cursor-pointer"
             title="Reset to recommended studio defaults"
           >
@@ -128,7 +152,7 @@ export const RbacPermissionsTab: React.FC = () => {
           <Button
             type="filled"
             onClick={handleSave}
-            disabled={isLoading || isSaving}
+            disabled={isLoading || isSaving || !isDirty}
             className="text-mini px-4 py-2 font-semibold cursor-pointer"
           >
             <Save size={14} className="mr-1.5 inline" />
@@ -182,11 +206,10 @@ export const RbacPermissionsTab: React.FC = () => {
                     : 'border-black/10 bg-black/5 text-vintage-charcoal/70'
                 }`}
               >
-                <th className="py-3.5 px-5">Console Section</th>
-                <th className="py-3.5 px-4 text-center">Create (C)</th>
-                <th className="py-3.5 px-4 text-center">Read (R)</th>
-                <th className="py-3.5 px-4 text-center">Update (U)</th>
-                <th className="py-3.5 px-4 text-center">Delete (D)</th>
+                <th className="py-3.5 px-5">Admin Responsiblity</th>
+                {ACTIONS.map((action) => (
+                  <th key={action.key} className="py-3.5 px-4 text-center">{action.label}</th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-black/5 dark:divide-white/5">
@@ -211,65 +234,35 @@ export const RbacPermissionsTab: React.FC = () => {
                         <span className="text-micro opacity-60 block">{sec.description}</span>
                       </td>
 
-                      {/* Create */}
-                      <td className="py-4 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggle(activeTier, sec.key, 'create')}
-                          className={`w-8 h-8 rounded-lg font-mono text-micro font-bold border inline-flex items-center justify-center transition-all cursor-pointer ${
-                            currentSec.create
-                              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-                              : 'bg-black/10 dark:bg-white/5 opacity-30 border-transparent hover:opacity-70'
-                          }`}
-                        >
-                          C
-                        </button>
-                      </td>
+                      {ACTIONS.map((action) => {
+                        const checked = currentSec[action.key];
+                        const tooltip = `${checked ? 'Can' : 'Cannot'} ${action.verb} ${sec.entry}`;
 
-                      {/* Read */}
-                      <td className="py-4 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggle(activeTier, sec.key, 'read')}
-                          className={`w-8 h-8 rounded-lg font-mono text-micro font-bold border inline-flex items-center justify-center transition-all cursor-pointer ${
-                            currentSec.read
-                              ? 'bg-blue-500/20 text-blue-400 border-blue-500/40'
-                              : 'bg-black/10 dark:bg-white/5 opacity-30 border-transparent hover:opacity-70'
-                          }`}
-                        >
-                          R
-                        </button>
-                      </td>
-
-                      {/* Update */}
-                      <td className="py-4 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggle(activeTier, sec.key, 'update')}
-                          className={`w-8 h-8 rounded-lg font-mono text-micro font-bold border inline-flex items-center justify-center transition-all cursor-pointer ${
-                            currentSec.update
-                              ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                              : 'bg-black/10 dark:bg-white/5 opacity-30 border-transparent hover:opacity-70'
-                          }`}
-                        >
-                          U
-                        </button>
-                      </td>
-
-                      {/* Delete */}
-                      <td className="py-4 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggle(activeTier, sec.key, 'delete')}
-                          className={`w-8 h-8 rounded-lg font-mono text-micro font-bold border inline-flex items-center justify-center transition-all cursor-pointer ${
-                            currentSec.delete
-                              ? 'bg-red-500/20 text-red-400 border-red-500/40'
-                              : 'bg-black/10 dark:bg-white/5 opacity-30 border-transparent hover:opacity-70'
-                          }`}
-                        >
-                          D
-                        </button>
-                      </td>
+                        return (
+                          <td key={action.key} className="py-4 px-4 text-center">
+                            <label className="relative inline-flex h-8 w-8 align-middle cursor-pointer" title={tooltip}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => handleToggle(activeTier, sec.key, action.key)}
+                                aria-label={`${action.label}: ${sec.label}`}
+                                title={tooltip}
+                                className="peer sr-only"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center transition-all peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-space-sparkle ${
+                                  checked
+                                    ? action.checkedClassName
+                                    : 'bg-black/10 dark:bg-white/5 border-black/20 dark:border-white/20 hover:bg-black/15 dark:hover:bg-white/10'
+                                }`}
+                              >
+                                <Check size={18} strokeWidth={3} className={checked ? 'visible' : 'invisible'} />
+                              </span>
+                            </label>
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })

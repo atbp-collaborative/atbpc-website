@@ -63,7 +63,7 @@ export function AdminContentClient({ initialData }: AdminContentClientProps) {
 
   const tabs: { id: CmsTab; label: string; icon: React.ElementType }[] = [
     { id: 'landing-pages', label: 'Navigation Cards', icon: LayoutTemplate },
-    { id: 'pages', label: 'Content Pages', icon: Globe },
+    { id: 'pages', label: 'Page Visibility', icon: Globe },
     { id: 'services', label: 'Services', icon: Briefcase },
     { id: 'process', label: 'Processes', icon: Compass },
   ];

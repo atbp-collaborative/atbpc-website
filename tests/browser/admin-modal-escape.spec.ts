@@ -24,7 +24,7 @@ test('Escape dismisses admin confirmation, CMS editors, and account provisioning
   await expect(group).toHaveCount(0);
 
   await page.goto('/admin/super-panel');
-  await page.getByRole('button', { name: 'Provision Admin Account', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Admin Account', exact: true }).click();
   const account = page.getByRole('heading', { name: 'provision admin account', exact: true });
   await expect(account).toBeVisible();
   await page.keyboard.press('Escape');

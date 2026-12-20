@@ -15,6 +15,7 @@ import {
   FolderKanban,
   FileText,
   Layers,
+  PanelsTopLeft,
   X,
   ShieldCheck,
   ShieldAlert,
@@ -168,7 +169,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           }`}
         />
         <div className="flex-1 min-w-0">
-          <span className="block truncate">{item.name}</span>
+          <span className="block truncate" title={item.name}>{item.name}</span>
         </div>
       </Link>
     );
@@ -204,7 +205,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </div>
 
       {/* Only the middle navigation scrolls; Dashboard and profile stay visible. */}
-      <nav aria-label="Admin navigation" className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
+      <nav aria-label="Admin navigation" className="admin-sidebar-scrollbar mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
         {visibleNavItems.filter((item) => item.href === '/admin/calendar').map((item) => renderNavItem(item))}
         {visibleGroups.length > 0 && <div role="separator" aria-label="Content management" className="mx-3 my-3 border-t border-black/10 dark:border-white/10" />}
         {visibleGroups.map((group) => {
@@ -225,7 +226,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       : 'text-vintage-charcoal/80 hover:bg-black/5 hover:text-black'
                 }`}
               >
-                <span>{group.name}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-3 mr-2">
+                  <PanelsTopLeft size={18} aria-hidden="true" className="shrink-0 text-space-sparkle" />
+                  <span className="truncate leading-snug" title={group.name}>{group.name}</span>
+                </span>
                 <ChevronDown size={16} className={`shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
               </button>
               {isExpanded && <div className="space-y-1">{group.items.map((item) => renderNavItem(item, true))}</div>}

@@ -5,6 +5,8 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
@@ -510,7 +512,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Pronouns <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       required
                       value={formData.pronouns || ''}
                       onChange={(e) => setFormData((prev) => ({ ...prev, pronouns: e.target.value }))}
@@ -521,7 +523,7 @@ export function AdminPeopleClient({
                       <option value="She/Her">She/Her</option>
                       <option value="They/Them">They/Them</option>
                       <option value="Prefer not to say">Prefer not to say</option>
-                    </select>
+                    </AdminSelect>
                   </div>
                 </div>
 
@@ -530,7 +532,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Career Track <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       required
                       value={formData.trackId || 'PROF'}
                       onChange={(e) => setFormData((prev) => ({ ...prev, trackId: e.target.value }))}
@@ -542,7 +544,7 @@ export function AdminPeopleClient({
                           {t.name}
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">
@@ -639,7 +641,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       License Title
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.professionalLicenseTitle || ''}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -657,7 +659,7 @@ export function AdminPeopleClient({
                           {lic.title} {lic.abbreviation ? `(${lic.abbreviation})` : ''}
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">

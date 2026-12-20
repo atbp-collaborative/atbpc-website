@@ -5,6 +5,8 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
 import React, { useState, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import {
@@ -512,7 +514,7 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Category <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={normalizeCategoryId(formData.categoryId || formData.mainCategory)}
                       onChange={(e) => {
                         const newCat = normalizeCategoryId(e.target.value);
@@ -537,14 +539,14 @@ export function AdminProjectsClient({
                           {cat.name} ({cat.tagline})
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Typology (Cascading) <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={normalizeTypologyId(formData.typologyId || formData.subcategory)}
                       onChange={(e) => {
                         const typId = normalizeTypologyId(e.target.value);
@@ -567,7 +569,7 @@ export function AdminProjectsClient({
                             {typ.name}
                           </option>
                         ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   {/* Contract Type / Scope of Services */}
@@ -575,7 +577,7 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Contract Type <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.contractTypeId || ''}
                       onChange={(e) => {
                         const cId = e.target.value;
@@ -597,7 +599,7 @@ export function AdminProjectsClient({
                           {c.name} — {c.contractModel} ({c.code})
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
@@ -634,7 +636,7 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Client Demographic <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.clientType}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -648,14 +650,14 @@ export function AdminProjectsClient({
                       <option value="Mid-Income">Mid Income</option>
                       <option value="Mid-High-Income">Mid-High Income</option>
                       <option value="High-Income">High Income</option>
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Phase <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.status}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -669,7 +671,7 @@ export function AdminProjectsClient({
                       <option value="schematics">Schematics</option>
                       <option value="ongoing">Ongoing</option>
                       <option value="completed">Completed</option>
-                    </select>
+                    </AdminSelect>
                   </div>
                 </div>
               </div>
@@ -1151,7 +1153,8 @@ export function AdminProjectsClient({
               <span className="text-micro font-mono uppercase tracking-wider opacity-60 mr-1">
                 Typology:
               </span>
-              <select
+              <AdminSelect
+                containerClassName="w-auto"
                 value={typologyFilter}
                 onChange={(e) => setTypologyFilter(e.target.value)}
                 className={`text-mini px-3 py-1.5 rounded-lg border outline-none cursor-pointer transition-colors ${
@@ -1166,7 +1169,7 @@ export function AdminProjectsClient({
                     {t}
                   </option>
                 ))}
-              </select>
+              </AdminSelect>
             </div>
           </div>
         </div>

@@ -5,6 +5,8 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { MemberInvolvement, Project, ProjectRole, ProjectCategoryItem, ProjectTypologyItem } from '@/types';
 import { Plus, Trash2, Building, Briefcase, Filter } from 'lucide-react';
@@ -263,7 +265,7 @@ export const MemberInvolvementManager: React.FC<MemberInvolvementManagerProps> =
             <label className="text-micro uppercase tracking-wider block opacity-70 mb-1">
               Project Category <span className="text-red-500">*</span>
             </label>
-            <select
+            <AdminSelect
               value={selectedCategory}
               onChange={(e) => handleCategoryChange(e.target.value)}
               className={inputBaseClass}
@@ -274,14 +276,14 @@ export const MemberInvolvementManager: React.FC<MemberInvolvementManagerProps> =
                   {cat.name}
                 </option>
               ))}
-            </select>
+            </AdminSelect>
           </div>
 
           <div>
             <label className="text-micro uppercase tracking-wider block opacity-70 mb-1">
               Project Typology <span className="text-red-500">*</span>
             </label>
-            <select
+            <AdminSelect
               value={selectedTypology}
               onChange={(e) => handleTypologyChange(e.target.value)}
               disabled={!selectedCategory}
@@ -293,7 +295,7 @@ export const MemberInvolvementManager: React.FC<MemberInvolvementManagerProps> =
                   {typ.name}
                 </option>
               ))}
-            </select>
+            </AdminSelect>
           </div>
         </div>
 
@@ -302,7 +304,7 @@ export const MemberInvolvementManager: React.FC<MemberInvolvementManagerProps> =
           <label className="text-micro uppercase tracking-wider block opacity-70 mb-1">
             Select Project <span className="text-red-500">*</span>
           </label>
-          <select
+          <AdminSelect
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
             disabled={!selectedTypology}
@@ -320,7 +322,7 @@ export const MemberInvolvementManager: React.FC<MemberInvolvementManagerProps> =
                 {p.title} ({p.year || p.category})
               </option>
             ))}
-          </select>
+          </AdminSelect>
         </div>
 
         {/* Role in Project (Multi-chip Combobox from separate project_roles schema) */}

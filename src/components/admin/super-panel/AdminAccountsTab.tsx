@@ -114,7 +114,7 @@ export const AdminAccountsTab: React.FC = () => {
             onClick={() => setIsCreateOpen(true)}
             className="!py-2.5 px-4 text-mini font-semibold shrink-0 cursor-pointer"
           >
-            <UserPlus size={15} className="mr-2 inline" /> Provision Admin Account
+            <UserPlus size={15} className="mr-2 inline" /> Create Admin Account
           </Button>
         </div>
       </div>
