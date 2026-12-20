@@ -491,7 +491,7 @@ export async function deleteStorageFileAction(fileUrl: string) {
 
 /**
  * Fallback helper to automatically upload base64 image data URLs directly to Supabase Storage,
- * ensuring no base64 payloads ever get written into Postgres or localStorage.
+ * ensuring no base64 payloads ever get written into Postgres.
  */
 async function uploadBase64ToStorage(
   dataUrl: string,
@@ -2032,12 +2032,12 @@ export async function updateAdminUiPreferencesAction(
     }
 
     const adminClient = getAdminClient();
-    await adminClient
+    const { error } = await adminClient
       .from('admin_users')
       .update({ ui_preferences: preferences })
       .eq('id', user.id);
 
-    return { success: true };
+    return { success: !error };
   } catch {
     return { success: false };
   }

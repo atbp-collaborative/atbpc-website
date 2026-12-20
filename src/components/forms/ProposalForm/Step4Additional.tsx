@@ -23,7 +23,7 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
         <h2 className="font-sans text-body font-bold text-space-sparkle mb-2">Step 4. Additional Information</h2>
-        <p className="text-caption opacity-60">Add the required documents and share any extra details. Reattach uploaded files if you reload this draft.</p>
+        <p className="text-caption opacity-60">Add the required documents and share any extra details.</p>
       </div>
 
       <div className="space-y-10">

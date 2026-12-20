@@ -11,7 +11,7 @@ import { getCareerPrivacyFromSupabase } from '@/services/supabase/settings.servi
 import { ModalData } from '@/lib/modals/types';
 import { FormFieldRenderer, getFieldThemeStyles } from '@/components/forms/form-fields';
 import { CAREER_FORM_FIELDS, CAREER_FORM_INITIAL_DATA, CareerFormData, CareerFormType, STRUCTURE_DESCRIPTIONS, getRequiredCareerFields, getDocumentFieldsForStructure, isAddressComplete, isEmergencyContactComplete } from '@/lib/forms/career.schema';
-import { saveIntakeRecord } from '@/lib/admin/intake-local';
+import { saveIntakeRecord } from '@/lib/admin/intake-client';
 import { useFormViewport } from '@/hooks/useFormViewport';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { EmergencyContactModal } from '@/components/modals/EmergencyContactModal';
@@ -263,8 +263,8 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
       resetForm();
       toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
-      console.error('Could not save application locally', error);
-      alert('Could not save this application in this browser. Please try again.');
+      console.error('Could not submit application', error);
+      toast.error(error instanceof Error ? error.message : 'Could not submit this application. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

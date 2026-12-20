@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, ClipboardList } from 'lucide-react';
 import { useCalendarData } from '@/hooks/admin/useCalendarData';
-import { readIntakeRecords } from '@/lib/admin/intake-local';
+import { readIntakeCounts } from '@/lib/admin/intake-client';
 import { summarizeCalendar } from '@/lib/calendar/summary';
 import { formatDemoDate, formatDemoTime } from '@/lib/calendar/calendar-demo';
 import { isCalendarPreview } from '@/lib/calendar/preview';
@@ -12,17 +12,19 @@ import { isCalendarPreview } from '@/lib/calendar/preview';
 export function DashboardSummaries({ cardClass }: { cardClass: string }) {
   const { state, loading, error, refresh } = useCalendarData('admin');
   const [counts, setCounts] = useState<{ proposal: number; application: number; partnership: number } | null>(null);
+  const [intakeError, setIntakeError] = useState('');
   useEffect(() => {
-    const update = () => {
-      const records = readIntakeRecords();
-      setCounts({ proposal: records.filter(item => item.kind === 'proposal').length,
-        application: records.filter(item => item.kind === 'application').length,
-        partnership: records.filter(item => item.kind === 'partnership').length });
+    let active = true;
+    const update = async () => {
+      try {
+        const saved = await readIntakeCounts();
+        if (active) { setCounts(saved); setIntakeError(''); }
+      } catch { if (active) setIntakeError('Unable to load submission counts.'); }
     };
     update();
-    window.addEventListener('storage', update);
+    window.addEventListener('focus', update);
     window.addEventListener('intake-records-changed', update);
-    return () => { window.removeEventListener('storage', update); window.removeEventListener('intake-records-changed', update); };
+    return () => { active = false; window.removeEventListener('focus', update); window.removeEventListener('intake-records-changed', update); };
   }, []);
   const summary = state ? summarizeCalendar(state.requests) : null;
   const next = summary?.next;
@@ -60,7 +62,7 @@ export function DashboardSummaries({ cardClass }: { cardClass: string }) {
           <span>{label}</span><span className="font-semibold flex items-center gap-2">{counts ? counts[kind] : '…'}<ArrowRight size={13} /></span>
         </Link>)}
       </div>
-      <p className="mt-4 text-micro opacity-60">This browser only</p>
+      {intakeError && <p role="alert" className="mt-4 text-caption">{intakeError}</p>}
     </section>
   </div>;
 }

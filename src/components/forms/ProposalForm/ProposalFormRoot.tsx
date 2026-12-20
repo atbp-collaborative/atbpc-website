@@ -1,15 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { usePersistentForm } from '@/hooks/usePersistentForm';
 import { defaultProposalFormData, ProposalFormData, proposalSchema, isProposalContactComplete, isProposalServicesComplete, isProposalPropertyComplete, isProposalAdditionalComplete } from '@/lib/forms/proposal.schema';
-import { saveIntakeRecord } from '@/lib/admin/intake-local';
+import { saveIntakeRecord } from '@/lib/admin/intake-client';
 import { Step1Contact } from './Step1Contact';
 import { Step2Services } from './Step2Services';
 import { Step3Property } from './Step3Property';
 import { Step4Additional } from './Step4Additional';
 import { useTheme } from '@/context/ThemeContext';
-import { Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toast } from 'sonner';
 
@@ -22,7 +21,7 @@ const proposalSections = [
 
 export const ProposalFormRoot: React.FC = () => {
   const { isDarkMode } = useTheme();
-  const [formData, setFormData, isLoaded, clearForm] = usePersistentForm<ProposalFormData>('proposal-form', defaultProposalFormData);
+  const [formData, setFormData] = useState<ProposalFormData>(() => structuredClone(defaultProposalFormData));
   const [activeSection, setActiveSection] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -38,7 +37,6 @@ export const ProposalFormRoot: React.FC = () => {
   const currentStepComplete = visibleSections.every(section => section.isComplete(formData));
   const proposalComplete = proposalSchema.safeParse(formData).success;
 
-  if (!isLoaded) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-space-sparkle opacity-60" size={32} /></div>;
 
   const updateField = (field: keyof ProposalFormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -60,10 +58,10 @@ export const ProposalFormRoot: React.FC = () => {
     try {
       await saveIntakeRecord('proposal', result.data as Record<string, unknown>);
       setSubmitSuccess(true);
-      toast.success('Proposal saved to this browser.');
-      clearForm();
+      toast.success('Proposal submitted successfully.');
+      setFormData(structuredClone(defaultProposalFormData));
     } catch (err) {
-      const errorMsg = 'Could not save this proposal in this browser.';
+      const errorMsg = err instanceof Error ? err.message : 'Could not submit this proposal. Please try again.';
       setSubmitError(errorMsg);
       toast.error(errorMsg);
     } finally {

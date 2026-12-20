@@ -1,32 +1,19 @@
+import { mockIntake } from './helpers/intake';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 for (const [kind, route] of [['application', 'applications'], ['partnership', 'partner-applications']] as const) {
   test(`${route}: responsive columns, uploaded files and Escape dismissal`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto(`/admin/${route}`);
-    await page.evaluate(async (kind) => {
-      localStorage.setItem('atbpc-intake-submissions-v1', JSON.stringify([{
+    const records: Record<string, any>[] = [{
         id: 'application-export', kind, title: 'Original title', secondary: '', folderName: 'Application-export', submittedAt: '2026-12-20T01:00:00Z',
         details: { lastName: 'Cruz', firstName: 'Ana', formType: kind === 'application' ? 'studioRegulars' : undefined,
           variant: kind === 'partnership' ? 'builder' : undefined, companyName: 'Registered Example Studio', department: 'managers', structure: '[Architect]',
           applicantAddress: { cityName: 'Quezon City', regionName: 'NCR', provinceName: 'Metro Manila', addressLine: 'Hidden street' }, documentDelivery: { mode: 'upload' } },
         files: [{ field: 'resume', name: 'resume.pdf', size: 9, type: 'application/pdf' }],
-      }]));
-      await new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('atbpc-intake-files-v1', 1);
-        request.onupgradeneeded = () => request.result.createObjectStore('files');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          const transaction = db.transaction('files', 'readwrite');
-          transaction.objectStore('files').put([{ field: 'resume', name: 'resume.pdf', blob: new Blob(['123456789']) }], 'application-export');
-          transaction.oncomplete = () => { db.close(); resolve(); };
-          transaction.onerror = () => reject(transaction.error);
-        };
-      });
-    }, kind);
-    await page.reload();
+      }];
+    await mockIntake(page, () => records);
+    await page.goto(`/admin/${route}`);
     for (const [width, columns] of [
       [390, ['Name', 'Action']],
       [640, ['Name', 'Date / Time Submitted', 'Action']],
@@ -78,25 +65,17 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
     expect((await readFile((await download.path())!)).includes(Buffer.from('123456789'))).toBe(true);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await page.evaluate(() => {
-      const records = JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1')!);
-      records[0].id = 'legacy-upload';
-      localStorage.setItem('atbpc-intake-submissions-v1', JSON.stringify(records));
-      dispatchEvent(new Event('intake-records-changed'));
-    });
+    records[0].id = 'legacy-upload';
+    await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
     await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Older submissions' })).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Uploaded documents are unavailable' })).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await page.evaluate(() => {
-      const records = JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1')!);
-      records[0].files = [];
-      records[0].details.documentDelivery = { mode: 'link', sharedFolderUrl: 'https://example.com/files' };
-      localStorage.setItem('atbpc-intake-submissions-v1', JSON.stringify(records));
-      dispatchEvent(new Event('intake-records-changed'));
-    });
+    records[0].files = [];
+    records[0].details.documentDelivery = { mode: 'link', sharedFolderUrl: 'https://example.com/files' };
+    await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Download Files', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');

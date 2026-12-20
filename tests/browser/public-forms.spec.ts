@@ -1,3 +1,4 @@
+import { fillProposal, mockProposalSubmission } from './helpers/proposal';
 import { expect, test, type Page } from '@playwright/test';
 import { addDemoDays, formatDemoDate, isPublicDateAllowed, todayInManila } from '../../src/lib/calendar/calendar-demo';
 import { PDFDocument } from 'pdf-lib';
@@ -249,8 +250,6 @@ test.describe('public intake forms', () => {
     await page.getByRole('button', { name: 'Submit request' }).click();
     await expect(page.getByText('Request submitted for approval.')).toBeVisible();
     expect(submitted).toMatchObject({ meetingType: 'online', date, startTime: '19:00', endTime: '19:30', firstName: 'Alex', lastName: 'Santos' });
-    expect(await page.evaluate(() => localStorage.getItem('atbp_calendar_demo_v1'))).toBeNull();
-    expect(await page.evaluate(() => localStorage.getItem('discovery-session-form'))).toBeNull();
   });
 
   test('discovery: shows a server conflict without claiming success', async ({ page }) => {
@@ -370,13 +369,13 @@ test.describe('public intake forms', () => {
     }
   });
 
-  test('proposal: keeps draft contact details across a reload', async ({ page }) => {
+  test('proposal: keeps unfinished contact details in memory until reload', async ({ page }) => {
     await page.goto('/contact/case-study-house/request-a-proposal');
     await expect(page.getByRole('heading', { name: 'Step 1. Contact Information' })).toBeVisible();
     await page.locator('input[name="firstName"]').first().fill('Automated Test');
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('proposal-form') || '{}').principalDecisionMakers?.[0]?.firstName)).toBe('Automated Test');
-    await page.reload();
     await expect(page.locator('input[name="firstName"]').first()).toHaveValue('Automated Test');
+    await page.reload();
+    await expect(page.locator('input[name="firstName"]').first()).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Next Step' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   });
@@ -387,11 +386,11 @@ test.describe('public intake forms', () => {
     await expect(page.getByRole('button', { name: 'Next Step' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Proposal Submitted Successfully' })).toHaveCount(0);
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1') || '[]'));
-    expect(saved).toHaveLength(0);
+
   });
 
   test('proposal: private entity can continue and cancel decision maker deletion', async ({ page }) => {
+    test.setTimeout(60_000);
     const address = {
       country: 'Philippines', regionCode: '130000000', regionName: 'National Capital Region',
       provinceCode: '137400000', provinceName: 'Metro Manila', cityCode: '137404000', cityName: 'Quezon City',
@@ -399,12 +398,13 @@ test.describe('public intake forms', () => {
     };
     const first = { firstName: 'Alex', lastName: 'Santos', contactNo: '09171234567', email: 'alex@example.com' };
     const second = { firstName: 'Jamie', lastName: 'Santos', contactNo: '09171234568', email: 'jamie@example.com' };
-    await page.addInitScript((draft) => localStorage.setItem('proposal-form', JSON.stringify(draft)), {
+    const draft = {
       businessEntity: 'Private Entity', businessName: '', landline: '', authorizedRepresentatives: [{ email: 'stale-invalid-email' }],
       clientAddress: address, principalDecisionMakers: [first, second],
       category: 'Shelter', typology: 'Tiny Living', projectType: '',
-    });
+    };
     await page.goto('/contact/case-study-house/request-a-proposal');
+    await fillProposal(page, draft);
     const next = page.getByRole('button', { name: 'Next Step' });
     // An incomplete second section gates only the page containing it.
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -439,15 +439,17 @@ test.describe('public intake forms', () => {
       barangayCode: '137404001', barangayName: 'Bagong Pag-asa', addressLine: '123 Example St',
     };
     const person = { firstName: 'Alex', lastName: 'Santos', contactNo: '09171234567', email: 'alex@example.com' };
-    await page.addInitScript((request) => localStorage.setItem('proposal-form', JSON.stringify(request)), {
+    const requestData = {
       businessEntity: 'Business', businessName: 'Linked Proposal', landline: '0212345678', clientAddress: address,
       principalDecisionMakers: [person], authorizedRepresentatives: [person],
       category: 'Shelter', typology: 'Tiny Living', projectType: 'New Structure',
       services: 'Comprehensive Services', scope: 'Comprehensive Design Services',
       propertyAreaType: 'tla', propertyAreaSize: '100', projectAddress: address, mapCoordinates: null,
       constructionBudget: '1M-3M', targetDate: '2027-01-01', attachments: [], hasProjectManager: 'No',
-    });
+    };
+    const submitted = await mockProposalSubmission(page);
     await page.goto('/contact/case-study-house/request-a-proposal');
+    await fillProposal(page, requestData);
     const nextSteps = testInfo.project.name === 'mobile-chromium' ? 3 : 1;
     for (let step = 0; step < nextSteps; step += 1) await page.getByRole('button', { name: 'Next Step' }).click();
     await page.getByRole('button', { name: 'Add Documents' }).click();
@@ -460,13 +462,12 @@ test.describe('public intake forms', () => {
     await modal.getByRole('button', { name: 'Save Documents' }).click();
     await expect(page.getByRole('button', { name: 'Submit Proposal' })).toBeEnabled();
     await page.getByRole('button', { name: 'Submit Proposal' }).click();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1') || '[]'));
-    expect(saved).toHaveLength(1);
-    expect(saved[0].files).toHaveLength(0);
-    expect(saved[0].details.documentDelivery).toMatchObject({ mode: 'link', sharedFolderUrl: 'https://drive.google.com/drive/folders/proposal', folderNames: { tctDocument: 'Land title', lotPlanDocument: 'Plans', dorDocument: 'Restrictions' } });
+    await expect(page.getByRole('heading', { name: 'Proposal Submitted Successfully' })).toBeVisible();
+    expect(submitted.fileCount).toBe(0);
+    expect(submitted.data.documentDelivery).toMatchObject({ mode: 'link', sharedFolderUrl: 'https://drive.google.com/drive/folders/proposal', folderNames: { tctDocument: 'Land title', lotPlanDocument: 'Plans', dorDocument: 'Restrictions' } });
   });
 
-  test('proposal: uploads required documents and saves a complete local request', async ({ page }, testInfo) => {
+  test('proposal: submits required document bytes to the server', async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     const address = {
       country: 'Philippines', regionCode: '130000000', regionName: 'National Capital Region',
@@ -483,8 +484,9 @@ test.describe('public intake forms', () => {
       constructionBudget: '1M-3M', targetDate: '2027-01-01', attachments: [],
       hasProjectManager: 'No',
     };
-    await page.addInitScript((request) => localStorage.setItem('proposal-form', JSON.stringify(request)), completeRequest);
+    const submitted = await mockProposalSubmission(page);
     await page.goto('/contact/case-study-house/request-a-proposal');
+    await fillProposal(page, completeRequest);
     await expect(page.getByRole('heading', { name: 'Step 1. Contact Information' })).toBeVisible();
     const nextWidth = await page.getByRole('button', { name: 'Next Step' }).evaluate(button => button.getBoundingClientRect().width);
     const nextSteps = testInfo.project.name === 'mobile-chromium' ? 3 : 1;
@@ -516,12 +518,10 @@ test.describe('public intake forms', () => {
     await expect.poll(async () => Number(await progressRing.getAttribute('stroke-dashoffset'))).toBeLessThan(startingOffset);
     await expect(page.getByRole('dialog', { name: 'Documents' }).getByText(/MB \/ 4 MB/)).toBeVisible();
     await page.getByRole('dialog', { name: 'Documents' }).getByRole('button', { name: 'Save Documents' }).click();
-    expect(await page.evaluate(() => localStorage.getItem('proposal-form')?.includes('data:application/pdf'))).toBe(false);
     await expect(submit).toBeEnabled();
     await submit.click();
     await expect(page.getByRole('heading', { name: 'Proposal Submitted Successfully' })).toBeVisible();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('atbpc-intake-submissions-v1') || '[]'));
-    expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ kind: 'proposal', title: 'Automated Test Business' });
+    expect(submitted.fileCount).toBe(3);
+    expect(submitted.data.businessName).toBe('Automated Test Business');
   });
 });

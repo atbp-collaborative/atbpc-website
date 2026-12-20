@@ -30,7 +30,7 @@ import {
 } from '@/lib/forms/partner.schema';
 import { hasDocumentFile, isFolderName } from '@/lib/forms/documents';
 import { useFormViewport } from '@/hooks/useFormViewport';
-import { saveIntakeRecord } from '@/lib/admin/intake-local';
+import { saveIntakeRecord } from '@/lib/admin/intake-client';
 import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
 
 export interface PartnerApplicationFormProps {
@@ -139,8 +139,8 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
       resetForm();
       toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
-      console.error('Could not save partner application locally', error);
-      alert('Could not save this application in this browser. Please try again.');
+      console.error('Could not submit partner application', error);
+      toast.error(error instanceof Error ? error.message : 'Could not submit this application. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

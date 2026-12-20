@@ -56,7 +56,7 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
       const data = dbProjects.length > 0 ? dbProjects : await getProjectsFromDataService(true);
       setProjects(data);
     } catch (err) {
-      console.warn('Failed to fetch projects from Supabase, falling back to local storage:', err);
+      console.warn('Failed to fetch projects from Supabase, using the transient cache:', err);
       const data = getProjectsStorage();
       setProjects(data);
     } finally {

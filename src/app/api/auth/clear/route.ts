@@ -58,7 +58,6 @@ export async function GET(request: Request) {
     </div>
     <script>
       try {
-        localStorage.clear();
         sessionStorage.clear();
       } catch (e) {}
       window.location.replace('/admin/login');

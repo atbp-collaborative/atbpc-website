@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { createIntakeZip } from '../../src/lib/admin/intake-files';
+import { createIntakeZip } from '../../src/lib/admin/intake-zip';
 import { applicationCells, intakeCsv, proposalCells } from '../../src/lib/admin/intake-export';
-import type { IntakeRecord } from '../../src/lib/admin/intake-local';
+import type { IntakeRecord } from '../../src/lib/admin/intake';
 
 test('ZIP retains bytes, unique safe paths, UTF-8 names and valid directory offsets', async () => {
   const zip = await createIntakeZip([

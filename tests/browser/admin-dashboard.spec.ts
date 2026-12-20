@@ -1,3 +1,4 @@
+import { mockIntake } from './helpers/intake';
 import { expect, test } from '@playwright/test';
 import { addDemoDays, todayInManila } from '../../src/lib/calendar/calendar-demo';
 import { fillAdminIntake, confirmAdminSession, selectAdminDate } from './helpers/admin-session';
@@ -5,19 +6,17 @@ import { fillAdminIntake, confirmAdminSession, selectAdminDate } from './helpers
 test('dashboard summaries, flat requests, and pinned sidebar work on short screens', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1366, height: 600 });
+  const records: Record<string, any>[] = [];
+  await mockIntake(page, () => records);
   await page.goto('/admin/dashboard');
   await expect(page.getByRole('region', { name: 'Calendar summary' })).toContainText('No upcoming sessions');
-  await expect(page.getByRole('region', { name: 'Requests summary' })).toContainText('This browser only');
+  await expect(page.getByRole('region', { name: 'Requests summary' })).not.toContainText('This browser only');
   const requests = page.getByRole('region', { name: 'Requests summary' });
-  await page.evaluate(() => {
-    localStorage.setItem('atbpc-intake-submissions-v1', JSON.stringify([{ id: 'test-proposal', kind: 'proposal' }]));
-    window.dispatchEvent(new Event('intake-records-changed'));
-  });
+  records.push({ id: 'test-proposal', kind: 'proposal' });
+  await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
   await expect(requests.getByRole('link', { name: /Proposal Requests/ })).toContainText('1');
-  await page.evaluate(() => {
-    localStorage.removeItem('atbpc-intake-submissions-v1');
-    window.dispatchEvent(new Event('intake-records-changed'));
-  });
+  records.splice(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
   await expect(requests.getByRole('link', { name: /Proposal Requests/ })).toContainText('0');
   await expect(page.getByText('Microsoft 365')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'public preview', exact: true })).toHaveCount(0);

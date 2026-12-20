@@ -1,4 +1,4 @@
-import type { IntakeKind } from './intake-local';
+import type { IntakeKind } from './intake';
 
 export const capitalizeIntakeText = (value: string) => value.trim().replace(/^./, letter => letter.toUpperCase());
 export const unbracketRole = (value: string) => value.replace(/[\[\]]/g, '').trim();

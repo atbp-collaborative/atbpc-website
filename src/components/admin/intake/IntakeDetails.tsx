@@ -3,7 +3,7 @@
 import React from 'react';
 import { ChevronDown, FileText } from 'lucide-react';
 import { intakeDisplayValue } from '@/lib/admin/intake-display';
-import { IntakeKind, IntakeRecord } from '@/lib/admin/intake-local';
+import { IntakeKind, IntakeRecord } from '@/lib/admin/intake';
 
 type Field = [key: string, value: unknown];
 type Group = { title: string; fields: Field[]; files?: boolean };

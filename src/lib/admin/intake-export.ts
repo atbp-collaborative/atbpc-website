@@ -1,5 +1,5 @@
 import { capitalizeIntakeText, unbracketRole } from './intake-display';
-import type { IntakeRecord } from './intake-local';
+import type { IntakeRecord } from './intake';
 
 export function intakeCsv(record: IntakeRecord): string {
   const fields: [string, unknown][] = [];

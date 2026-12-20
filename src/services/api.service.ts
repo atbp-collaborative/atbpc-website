@@ -1,3 +1,4 @@
+import { saveIntakeRecord } from '@/lib/admin/intake-client';
 import { CareerFormData } from '@/lib/forms/career.schema';
 import { DiscoverySessionFormData } from '@/lib/forms/discovery.schema';
 import { ProposalFormData } from '@/lib/forms/proposal.schema';
@@ -20,7 +21,7 @@ async function postJSON(endpoint: string, payload: unknown, errorMessage: string
 }
 
 export async function submitCareerApplication(payload: CareerFormData): Promise<void> {
-  return postJSON('/api/career/send', payload, 'Failed to submit application');
+  return saveIntakeRecord('application', payload);
 }
 
 export async function submitDiscoverySession(payload: DiscoverySessionFormData): Promise<void> {
@@ -28,5 +29,5 @@ export async function submitDiscoverySession(payload: DiscoverySessionFormData):
 }
 
 export async function submitProposal(payload: ProposalFormData): Promise<void> {
-  return postJSON('/api/proposal/send', payload, 'Failed to submit proposal');
+  return saveIntakeRecord('proposal', payload);
 }

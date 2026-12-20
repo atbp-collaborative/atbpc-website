@@ -53,16 +53,8 @@ export function useAdminPeople(initialMembers?: Member[]) {
       initialOrderRef.current = sortedData.map((m) => m.id);
       setMembers(sortedData);
 
-      // Check if user created any local members before live Supabase sync
-      const local = getMembersStorage();
-      for (const m of local) {
-        if (!data.some((dbM) => dbM.id === m.id || dbM.name.toLowerCase() === m.name.toLowerCase())) {
-          console.log(`[useAdminPeople] Syncing local member "${m.name}" to Supabase...`);
-          await savePersonAction(m);
-        }
-      }
     } catch (err) {
-      console.warn('Failed to fetch people from Supabase, falling back to local storage:', err);
+      console.warn('Failed to fetch people from Supabase, using the transient cache:', err);
       const data = getMembersStorage();
       setMembers(data);
     } finally {

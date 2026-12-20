@@ -12,9 +12,11 @@ import { AdminNavProvider, useAdminNav } from '@/context/AdminNavContext';
 import { AdminUiSettingsProvider } from '@/context/AdminUiSettingsContext';
 import { DevRoleSwitcher } from '@/components/admin/dev/DevRoleSwitcher';
 import { useTheme } from '@/context/ThemeContext';
+import type { AdminUiPreferences } from '@/types';
 
 interface AdminLayoutClientProps {
   children: React.ReactNode;
+  initialPreferences?: AdminUiPreferences;
 }
 
 const AdminLayoutContent: React.FC<AdminLayoutClientProps> = ({ children }) => {
@@ -64,10 +66,10 @@ const AdminLayoutContent: React.FC<AdminLayoutClientProps> = ({ children }) => {
   );
 };
 
-export const AdminLayoutClient: React.FC<AdminLayoutClientProps> = ({ children }) => {
+export const AdminLayoutClient: React.FC<AdminLayoutClientProps> = ({ children, initialPreferences }) => {
   return (
     <AdminNavProvider>
-      <AdminUiSettingsProvider>
+      <AdminUiSettingsProvider initialPreferences={initialPreferences}>
         <AdminLayoutContent>{children}</AdminLayoutContent>
       </AdminUiSettingsProvider>
     </AdminNavProvider>

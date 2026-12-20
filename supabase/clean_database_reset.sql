@@ -1,3 +1,5 @@
+-- After this baseline schema, apply supabase/migrations/20261220_supabase_public_intake.sql
+-- to install the intake endpoint and private-document access policies.
 -- ==============================================================================
 -- ATBP COLLABORATIVE: COMPLETE CLEAN DATABASE RESET & SEED SCRIPT
 -- ==============================================================================
@@ -253,6 +255,7 @@ CREATE TABLE IF NOT EXISTS public.project_contributors (
 -- ==============================================================================
 
 CREATE TABLE IF NOT EXISTS public.admin_users (
+    ui_preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email TEXT NOT NULL UNIQUE,
     full_name TEXT NOT NULL,
@@ -404,15 +407,19 @@ CREATE TABLE IF NOT EXISTS public.home_slides (
 -- Grow With Us: Career & Internship Applications
 CREATE TABLE IF NOT EXISTS public.career_applications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    intake_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    intake_files JSONB NOT NULL DEFAULT '[]'::jsonb,
+    document_delivery JSONB NOT NULL DEFAULT '{}'::jsonb,
     program_type TEXT NOT NULL CHECK (program_type IN ('internship', 'apprenticeship', 'studioRegulars')),
     department TEXT NOT NULL,
     role_applied_id VARCHAR(50) REFERENCES public.roles(id) ON DELETE SET NULL,
     role_applied_title TEXT NOT NULL,
+    job_description TEXT,
     first_name TEXT NOT NULL,
-    pseudonym TEXT NOT NULL,
+    pseudonym TEXT,
     middle_name TEXT,
     last_name TEXT NOT NULL,
-    pronouns TEXT NOT NULL,
+    pronouns TEXT,
     titles TEXT,
     email TEXT NOT NULL,
     contact_number TEXT NOT NULL,
@@ -434,15 +441,18 @@ CREATE TABLE IF NOT EXISTS public.career_applications (
 -- Partner With Us: Builder, Consultant, and Supplier Inquiries
 CREATE TABLE IF NOT EXISTS public.partner_applications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    intake_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    intake_files JSONB NOT NULL DEFAULT '[]'::jsonb,
+    document_delivery JSONB NOT NULL DEFAULT '{}'::jsonb,
     variant TEXT NOT NULL CHECK (variant IN ('builder', 'consultant', 'supplier')),
     company_name TEXT NOT NULL,
     category_or_specialty TEXT,
     intent_message TEXT NOT NULL,
     representative_first_name TEXT NOT NULL,
-    representative_pseudonym TEXT NOT NULL,
+    representative_pseudonym TEXT,
     representative_middle_name TEXT,
     representative_last_name TEXT NOT NULL,
-    representative_pronouns TEXT NOT NULL,
+    representative_pronouns TEXT,
     representative_titles TEXT,
     addresses JSONB NOT NULL DEFAULT '[]'::jsonb,
     contacts JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -490,6 +500,9 @@ CREATE TABLE IF NOT EXISTS public.discovery_sessions (
 -- Request a Proposal Inquiries
 CREATE TABLE IF NOT EXISTS public.project_proposals (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    intake_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    intake_files JSONB NOT NULL DEFAULT '[]'::jsonb,
+    document_delivery JSONB NOT NULL DEFAULT '{}'::jsonb,
     business_entity TEXT NOT NULL,
     business_name TEXT,
     client_address JSONB NOT NULL DEFAULT '{}'::jsonb,
