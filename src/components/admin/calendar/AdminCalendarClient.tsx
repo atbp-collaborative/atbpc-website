@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight, Loader2, Plus } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminSchedule } from './AdminSchedule';
 import { SessionDetails, StatusBadge } from './SessionDetails';
@@ -28,7 +28,16 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
   const [busy, setBusy] = useState(false);
   const [selectedDate, setSelectedDate] = useState(initialDate || todayInManila());
 
-  if (isLoading) return <div className="p-8 text-caption opacity-60">Loading calendar…</div>;
+  if (isLoading || (allowed && !state && !loadError)) return (
+    <div className="relative flex-1 min-h-screen" aria-busy="true">
+      <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/20 backdrop-blur-sm dark:bg-black/20">
+        <div role="status" className="flex flex-col items-center gap-3">
+          <Loader2 size={32} className="animate-spin text-space-sparkle" />
+          <span className="text-caption">Loading calendar...</span>
+        </div>
+      </div>
+    </div>
+  );
   if (!allowed) return <div className="p-8 text-caption">Calendar access is available to admins.</div>;
   if (!state) return <div className="p-8 space-y-3 text-caption">
     <p role={loadError ? 'alert' : undefined}>{loadError || 'Loading calendar…'}</p>

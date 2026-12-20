@@ -1,5 +1,9 @@
 # Fresh start with website content, reference data, and Marchie Borja
 
+For the consolidated **schema rebuild** and the separate turnover/test datasets,
+use [the new seed instructions](../supabase/README-seeds.md). The workflow below
+is the older data-only reset that preserves an already migrated schema.
+
 These files are prepared for manual use. Creating them does not change Supabase.
 The configured project is `kobptyhaxwpgujipwvbk`; verify the project in Supabase
 before running anything destructive.
