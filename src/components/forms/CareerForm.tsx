@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, Shield, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { Check, CheckCircle, Shield, Upload } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { InfoModal } from '@/components/modals/InfoModal';
 import { careerPrivacyModalData } from '@/lib/modals/career-privacy';
@@ -46,7 +47,6 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
     structure: initialStructure,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
   const [isModalCheckboxChecked, setIsModalCheckboxChecked] = useState(false);
@@ -259,8 +259,9 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
     if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     try {
-      saveIntakeRecord('application', { ...formData, contactNumber: normalizePhone(formData.contactNumber), formType });
-      setIsSubmitted(true);
+      await saveIntakeRecord('application', { ...formData, contactNumber: normalizePhone(formData.contactNumber), formType });
+      resetForm();
+      toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
       console.error('Could not save application locally', error);
       alert('Could not save this application in this browser. Please try again.');
@@ -270,8 +271,9 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
   };
 
   const resetForm = () => {
-    setFormData({ ...CAREER_FORM_INITIAL_DATA, structure: initialStructure });
-    setIsSubmitted(false);
+    setFormData({ ...CAREER_FORM_INITIAL_DATA });
+    setPrivacyAcknowledged(false);
+    setIsModalCheckboxChecked(false);
   };
 
   const fieldStyles = getFieldThemeStyles('neutral', isDarkMode);
@@ -317,7 +319,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
             are you currently in search of a practice that could support your future?
           </p>
         </div>
-        {isHeightConstrained && !isSubmitted && (
+        {isHeightConstrained && (
           <div className="hidden md:block w-full md:w-[45%] shrink-0">
             <ActionButtons isTop />
           </div>
@@ -325,7 +327,6 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
       </div>
 
       <AnimatePresence mode="wait">
-        {!isSubmitted ? (
           <motion.form
             key="grow-form"
             id={formId}
@@ -383,6 +384,9 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
                             className={`${fieldStyles.input} flex items-center gap-2 font-semibold cursor-pointer hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed`}
                           >
                             <span aria-hidden="true">+</span> Add Documents
+                            {isDocumentsComplete() && <span className="ml-auto flex items-center justify-center text-emerald-500 font-bold shrink-0">
+                              <Check size={18} className="stroke-[2.5]" />
+                            </span>}
                           </button>
                         </div>
                         {isCurriculumBased && (
@@ -473,27 +477,6 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
               </div>
             </div>
           </motion.form>
-        ) : (
-          <motion.div
-            key="success-card"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            className={`my-auto p-8 rounded-2xl border text-center space-y-4 max-w-md mx-auto ${inputBorderClass}`}
-          >
-            <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
-            <h2 className="text-h2 font-bold tracking-tight">Application Submitted</h2>
-            <p className="text-caption opacity-80 leading-relaxed">
-              Prototype: this application is saved only in this browser and can be viewed in the local admin panel.
-            </p>
-            <button
-              onClick={resetForm}
-              className={`py-2 px-6 rounded-xl border text-caption font-semibold cursor-pointer ${inputBorderClass}`}
-            >
-              Submit Another Application
-            </button>
-          </motion.div>
-        )}
       </AnimatePresence>
 
       {/* Privacy Statement Modal */}

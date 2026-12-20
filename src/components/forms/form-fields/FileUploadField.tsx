@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { FileText, Upload } from 'lucide-react';
+import { FileText, Upload, X } from 'lucide-react';
 import { FileFieldConfig, FieldRenderProps } from './types';
 import { getFieldThemeStyles } from './fieldStyles';
 import { CATALOG_MAX_FILE_BYTES, STANDARD_MAX_FILE_BYTES, validateUpload } from '@/lib/forms/fileValidation';
 
 type FileUploadFieldProps = Omit<FileFieldConfig, 'type'> & {
   type?: FileFieldConfig['type']; maxBytes?: number; canAcceptFile?: (file: File) => string | null;
+  onRemove?: () => void;
 } & FieldRenderProps<File | { name: string; size: number; type: string } | null>;
 
 function formatFileSize(bytes: number): string {
@@ -33,6 +34,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   variant = 'default',
   maxBytes,
   canAcceptFile,
+  onRemove,
 }) => {
   const styles = getFieldThemeStyles(theme, isDarkMode);
   const [dragOver, setDragOver] = useState(false);
@@ -51,7 +53,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   const isCompact = variant === 'compact';
 
   return (
-    <div className={`flex flex-col justify-end h-full ${isCompact ? 'space-y-0.5' : 'space-y-1'}`}>
+    <div className={`min-w-0 flex flex-col justify-end h-full ${isCompact ? 'space-y-0.5' : 'space-y-1'}`}>
       <label className={`${styles.label} truncate`}>
         {label}
         {required && ' *'}
@@ -80,7 +82,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           isCompact 
             ? 'h-[34px] px-3 py-1.5 flex-row justify-start text-left' 
             : 'h-20 p-2 flex-col justify-center text-center'
-        } border rounded-xl flex items-center cursor-pointer transition-all ${
+        } min-w-0 border rounded-xl flex items-center cursor-pointer transition-all ${
           dragOver ? 'border-space-sparkle bg-space-sparkle/10' : styles.borderColor
         }`}
       >
@@ -88,9 +90,16 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           <div className={`max-w-full overflow-hidden flex items-center ${isCompact ? 'gap-2 w-full' : 'flex-col space-y-0.5 px-1'}`}>
             <FileText size={isCompact ? 14 : 16} className={`shrink-0 text-space-sparkle ${!isCompact && 'mx-auto'}`} />
             <div className="flex-1 min-w-0 flex flex-col justify-center">
-              <p className={`${isCompact ? 'text-caption' : 'text-micro font-archivo'} font-medium truncate opacity-90`}>{value.name}</p>
+              <p title={value.name} className={`${isCompact ? 'text-caption' : 'text-micro font-archivo'} font-medium truncate opacity-90`}>{value.name}</p>
               {!isCompact && <p className="text-micro font-archivo opacity-60">{formatFileSize(value.size)}</p>}
             </div>
+            {onRemove && <button
+              type="button"
+              aria-label={`Remove ${value.name}`}
+              title="Remove file"
+              onClick={(event) => { event.stopPropagation(); onRemove(); }}
+              className="ml-auto shrink-0 rounded p-1 text-red-500 hover:bg-space-sparkle/10"
+            ><X size={16} /></button>}
           </div>
         ) : (
           <div className={`flex items-center ${isCompact ? 'gap-2 w-full' : 'flex-col space-y-1 w-full'}`}>

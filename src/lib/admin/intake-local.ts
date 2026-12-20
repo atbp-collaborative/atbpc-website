@@ -1,3 +1,5 @@
+import { removeIntakeFiles, storeIntakeFiles } from './intake-files';
+
 export type IntakeKind = 'proposal' | 'application' | 'partnership';
 
 export interface IntakeRecord {
@@ -50,7 +52,7 @@ export function readIntakeRecords(): IntakeRecord[] {
   } catch { return []; }
 }
 
-export function saveIntakeRecord(kind: IntakeKind, data: Record<string, unknown>): IntakeRecord {
+export async function saveIntakeRecord(kind: IntakeKind, data: Record<string, unknown>): Promise<IntakeRecord> {
   const now = new Date();
   const id = crypto.randomUUID();
   const files: IntakeRecord['files'] = [];
@@ -72,12 +74,21 @@ export function saveIntakeRecord(kind: IntakeKind, data: Record<string, unknown>
   })) as Record<string, unknown>;
   const record: IntakeRecord = { id, kind, submittedAt: now.toISOString(), folderName: `${folderName}-${id.slice(0, 6)}`, title, secondary,
     tertiary: kind === 'application' ? text('structure') : undefined, details, files };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify([record, ...readIntakeRecords()]));
+  if (kind === 'proposal' && (data.documentDelivery as { mode?: string } | undefined)?.mode !== 'link') {
+    await storeIntakeFiles(id, data);
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([record, ...readIntakeRecords()]));
+  } catch (error) {
+    if (kind === 'proposal') await removeIntakeFiles(id).catch(() => {});
+    throw error;
+  }
   window.dispatchEvent(new Event('intake-records-changed'));
   return record;
 }
 
-export function deleteIntakeRecord(id: string) {
+export async function deleteIntakeRecord(id: string) {
+  if (readIntakeRecords().some(record => record.id === id && record.kind === 'proposal' && record.files.length)) await removeIntakeFiles(id);
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(readIntakeRecords().filter(record => record.id !== id)));
   window.dispatchEvent(new Event('intake-records-changed'));
 }

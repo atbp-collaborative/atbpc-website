@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Eye, FileText, Search, Trash2, X } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
@@ -9,9 +11,11 @@ import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { useTheme } from '@/context/ThemeContext';
 import { deleteIntakeRecord, IntakeKind, IntakeRecord, readIntakeRecords } from '@/lib/admin/intake-local';
 import { IntakeDetails } from './IntakeDetails';
+import { downloadBlob, intakeCsv, proposalCells } from '@/lib/admin/intake-export';
+import { createIntakeZip, readIntakeFiles } from '@/lib/admin/intake-files';
 
 const CONFIG: Record<IntakeKind, { title: string; columns: string[]; empty: string }> = {
-  proposal: { title: 'Proposal Requests', columns: ['Private Entity / Business', 'Date / Time Submitted', 'Budget'], empty: 'No proposal requests yet.' },
+  proposal: { title: 'Proposal Requests', columns: ['Requester', 'Date / Time Submitted', 'Business Type', 'Budget', 'Project Category', 'Project Type', 'Project Site'], empty: 'No proposal requests yet.' },
   application: { title: 'Applications', columns: ['Last Name / Given Name', 'Department', 'Role', 'Date / Time Submitted'], empty: 'No applications yet.' },
   partnership: { title: 'Partner Applications', columns: ['Business / Registered Name', 'Specialty / Product Category', 'Date / Time Submitted'], empty: 'No partner applications yet.' },
 };
@@ -20,14 +24,12 @@ function submittedAt(value: string) {
   return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
-function downloadRecord(record: IntakeRecord) {
-  const blob = new Blob([JSON.stringify({ ...record, note: 'Prototype export: uploaded file contents are not stored in localStorage.' }, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${record.folderName}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+const PROPOSAL_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cell', 'hidden lg:table-cell', 'hidden xl:table-cell', 'hidden xl:table-cell', 'hidden xl:table-cell'];
+
+function downloadRecord(record: IntakeRecord, format: 'json' | 'csv' = 'json') {
+  const blob = format === 'csv' ? new Blob([intakeCsv(record)], { type: 'text/csv;charset=utf-8' })
+    : new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, `${record.folderName}.${format}`);
 }
 
 export function IntakePage({ kind }: { kind: IntakeKind }) {
@@ -38,8 +40,52 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<IntakeRecord | null>(null);
   const [toDelete, setToDelete] = useState<IntakeRecord | null>(null);
+  const [downloadChoice, setDownloadChoice] = useState(false);
+  const downloadControl = useRef<HTMLDivElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  const [downloadError, setDownloadError] = useState('');
+  const [downloadingFiles, setDownloadingFiles] = useState(false);
   const config = CONFIG[kind];
+  const openRecord = (record: IntakeRecord, chooseDownload = false) => {
+    setSelected(record);
+    setDownloadChoice(chooseDownload);
+    setDownloadError('');
+  };
+  const downloadFiles = async (record: IntakeRecord) => {
+    setDownloadingFiles(true);
+    setDownloadError('');
+    try {
+      const files = await readIntakeFiles(record.id);
+      if (!files?.length || files.length !== record.files.length) throw new Error('Uploaded file contents are unavailable in this browser. Older submissions retained file names only.');
+      downloadBlob(await createIntakeZip(files), `${record.folderName}.zip`);
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : 'Could not download files. Please try again.');
+    } finally { setDownloadingFiles(false); }
+  };
+  useEscapeDismiss(Boolean(selected), () => setSelected(null));
+
   const allowed = user?.role === 'admin' || user?.role === 'superadmin';
+
+  useEffect(() => {
+    if (!downloadChoice || !selected) return;
+    downloadControl.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    const dismissOutside = (event: PointerEvent) => {
+      if (!downloadControl.current?.contains(event.target as Node)) setDownloadChoice(false);
+    };
+    const dismissEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDownloadChoice(false);
+        downloadButton.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissEscape);
+    };
+  }, [downloadChoice, selected]);
 
   useEffect(() => {
     if (!isLoading && !allowed) router.replace('/admin/dashboard');
@@ -54,8 +100,8 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   }, [kind]);
 
   const visible = useMemo(() => records.filter(record =>
-    [record.title, record.secondary, record.tertiary, record.folderName].join(' ').toLowerCase().includes(query.toLowerCase())
-  ).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)), [records, query]);
+    [record.title, record.secondary, record.tertiary, record.folderName, ...(kind === 'proposal' ? proposalCells(record) : [])].join(' ').toLowerCase().includes(query.toLowerCase())
+  ).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)), [records, query, kind]);
 
   if (isLoading || !allowed) return null;
 
@@ -72,23 +118,23 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         </div>
       </div>
       <div className={`rounded-xl border overflow-hidden ${surface}`}>
-        <div className="overflow-x-auto"><table className="w-full text-left text-caption min-w-[740px]">
-          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{config.columns.map(column => <th key={column} scope="col" className="px-4 py-3 font-semibold">{column}</th>)}<th scope="col" className="px-4 py-3 font-semibold">Action</th></tr></thead>
+        <div className="overflow-x-auto"><table className={`w-full text-left text-caption ${kind === 'proposal' ? 'table-fixed xl:table-auto' : 'min-w-[740px]'}`}>
+          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{config.columns.map((column, index) => <th key={column} scope="col" className={`px-3 py-3 font-semibold ${kind === 'proposal' ? PROPOSAL_VISIBILITY[index] : ''}`}>{column}</th>)}<th scope="col" className="w-32 px-3 py-3 font-semibold">Action</th></tr></thead>
           <tbody className="divide-y divide-current/10">{visible.map(record => <tr key={record.id} className="hover:bg-space-sparkle/5">
-            <td className="px-4 py-4 font-medium">{record.title || '—'}</td>
-            {kind === 'proposal' ? <><td className="px-4 py-4 whitespace-nowrap">{submittedAt(record.submittedAt)}</td><td className="px-4 py-4">{record.secondary || '—'}</td></>
+            <td className="px-3 py-4 font-medium break-words">{kind === 'proposal' ? proposalCells(record)[0] : record.title || '—'}</td>
+            {kind === 'proposal' ? <>{[submittedAt(record.submittedAt), ...proposalCells(record).slice(1)].map((value, index) => <td key={index} className={`px-3 py-4 break-words ${PROPOSAL_VISIBILITY[index + 1]}`}>{value}</td>)}</>
               : kind === 'application' ? <><td className="px-4 py-4">{record.secondary || '—'}</td><td className="px-4 py-4">{record.tertiary || '—'}</td><td className="px-4 py-4 whitespace-nowrap">{submittedAt(record.submittedAt)}</td></>
               : <><td className="px-4 py-4">{record.secondary || '—'}</td><td className="px-4 py-4 whitespace-nowrap">{submittedAt(record.submittedAt)}</td></>}
             <td className="px-4 py-4"><div className="flex items-center gap-1 whitespace-nowrap">
-              <button onClick={() => setSelected(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="View" aria-label={`View ${record.title}`}><Eye size={17} /></button>
-              <button onClick={() => downloadRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="Download JSON" aria-label={`Download ${record.title}`}><Download size={17} /></button>
+              <button onClick={() => openRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="View" aria-label={`View ${record.title}`}><Eye size={17} /></button>
+              <button onClick={() => kind === 'proposal' ? openRecord(record, true) : downloadRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title={kind === 'proposal' ? 'Download Data' : 'Download JSON'} aria-label={`Download ${record.title}`}><Download size={17} /></button>
               <button onClick={() => setToDelete(record)} className="p-2 rounded hover:bg-red-500/10 text-red-500" title="Delete" aria-label={`Delete ${record.title}`}><Trash2 size={17} /></button>
             </div></td>
           </tr>)}</tbody>
         </table></div>
         {visible.length === 0 && <div className="py-16 px-4 text-center opacity-60"><FileText size={30} className="mx-auto mb-3" /><p>{query ? 'No records match your search.' : config.empty}</p></div>}
       </div>
-      <p className="text-micro opacity-60">Prototype: records and file names live in this browser’s localStorage. Download exports JSON only; uploaded file contents are not stored.</p>
+      <p className="text-micro opacity-60">{kind === 'proposal' ? 'Records and uploaded files are saved in this browser only. Download data as JSON or CSV and uploaded files as ZIP.' : 'Prototype: records and file names live in this browser’s localStorage. Download exports JSON only; uploaded file contents are not stored.'}</p>
     </div>
 
     {selected && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
@@ -96,9 +142,25 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
       <section role="dialog" aria-modal="true" aria-label={`${config.title} details`} className={`relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border p-5 sm:p-7 ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`}>
         <div className="flex items-start justify-between gap-4 border-b border-current/10 pb-4 mb-5"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-caption opacity-60 mt-1">{submittedAt(selected.submittedAt)} · {selected.folderName}</p></div><button onClick={() => setSelected(null)} aria-label="Close details" className="p-2 rounded hover:bg-space-sparkle/10"><X size={20} /></button></div>
         <IntakeDetails key={selected.id} record={selected} />
-        <div className="flex flex-wrap justify-end gap-2 mt-6"><button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} /> Download JSON</button></div>
+        <div className="flex flex-wrap justify-end items-center gap-2 mt-6">
+          {kind === 'proposal' ? <>
+            {(selected.details.documentDelivery as { mode?: string } | undefined)?.mode !== 'link' && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing files...' : 'Download Files'}</button>}
+            <div ref={downloadControl} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDownloadChoice(false); }}>
+              <button ref={downloadButton} onClick={() => setDownloadChoice(!downloadChoice)} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setDownloadChoice(true); } }} aria-haspopup="menu" aria-expanded={downloadChoice} aria-controls={downloadChoice ? 'proposal-download-formats' : undefined} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download Data</button>
+              {downloadChoice && <div id="proposal-download-formats" role="menu" aria-label="Download data format" className={`absolute right-0 bottom-full z-10 mb-2 w-48 rounded-lg border p-1 shadow-lg ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`} onKeyDown={event => {
+                const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+                const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                const next = event.key === 'ArrowDown' ? (index + 1) % items.length : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : -1;
+                if (next >= 0) { event.preventDefault(); items[next]?.focus(); }
+              }}>
+                {(['json', 'csv'] as const).map(format => <button key={format} role="menuitem" onClick={() => { downloadRecord(selected, format); setDownloadChoice(false); downloadButton.current?.focus(); }} className="block w-full rounded-md px-3 py-2 text-left text-caption hover:bg-space-sparkle/10 focus-visible:bg-space-sparkle/10">Download as {format.toUpperCase()}</button>)}
+              </div>}
+            </div>
+          </> : <button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download JSON</button>}
+        </div>
+        {downloadError && <p role="alert" className="text-caption text-red-500 mt-3">{downloadError}</p>}
       </section>
     </div>}
-    <ConfirmModal isOpen={Boolean(toDelete)} title="Delete local record?" description={`Remove ${toDelete?.title || 'this record'} from this browser's localStorage?`} confirmLabel="Delete" onCancel={() => setToDelete(null)} onConfirm={() => { if (toDelete) deleteIntakeRecord(toDelete.id); setToDelete(null); }} />
+    <ConfirmModal isOpen={Boolean(toDelete)} title="Delete local record?" description={`Remove ${toDelete?.title || 'this record'} from this browser's localStorage?`} confirmLabel="Delete" onCancel={() => setToDelete(null)} onConfirm={async () => { if (toDelete) { try { await deleteIntakeRecord(toDelete.id); setToDelete(null); } catch { window.alert('Could not delete this record. Please try again.'); } } }} />
   </div>;
 }

@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { LayoutTemplate, Edit2, Save, X, Plus } from 'lucide-react';
@@ -88,6 +90,8 @@ export const CmsLandingPagesTab: React.FC<CmsLandingPagesTabProps> = ({
     void pendingImages.cleanup();
     setEditingCard(null);
   };
+
+  useEscapeDismiss(Boolean(editingCard), closeCard);
 
   const handleStartEditCard = (card: NavigationCardItem) => {
     const isLanding = ['studio', 'contact'].includes(card.hubId.toLowerCase());

@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import { PersonCircleAvatar } from '@/components/primitives/PersonCircleAvatar';
@@ -55,6 +57,8 @@ export const AssignMemberRoleModal: React.FC<AssignMemberRoleModalProps> = ({
   // Selected state when managing members for a role
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
+  useEscapeDismiss(isOpen, onClose);
+
   useEffect(() => {
     setFilterSearch('');
 
@@ -76,15 +80,10 @@ export const AssignMemberRoleModal: React.FC<AssignMemberRoleModalProps> = ({
   }, [targetMember, targetRole, allRoles, allMembers, isOpen]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     }
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);

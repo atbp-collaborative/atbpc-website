@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Check } from 'lucide-react';
 import { ProposalFormData, getProposalDocumentFields } from '@/lib/forms/proposal.schema';
 import { TextAreaField } from '@/components/forms/form-fields/TextAreaField';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
@@ -28,7 +29,12 @@ export const Step4Additional: React.FC<Props> = ({ formData, updateField, isDark
       <div className="space-y-10">
         <div>
           <h3 className="font-sans text-caption font-bold mb-4">4a. Documents</h3>
-          <button type="button" onClick={() => setShowDocumentsModal(true)} className={`w-full rounded-xl border p-4 text-left text-caption font-medium hover:bg-space-sparkle/10 ${documentsComplete ? 'border-space-sparkle text-space-sparkle' : 'border-current/30'}`}>{documentsComplete ? 'Documents added — edit' : 'Add Documents *'}</button>
+          <button type="button" onClick={() => setShowDocumentsModal(true)} className={`w-full flex items-center justify-between gap-2 rounded-xl border p-4 text-left text-caption font-medium hover:bg-space-sparkle/10 ${documentsComplete ? 'border-space-sparkle text-space-sparkle' : 'border-current/30'}`}>
+            <span>{documentsComplete ? 'Documents added — edit' : 'Add Documents *'}</span>
+            {documentsComplete && <span className="flex items-center justify-center text-emerald-500 font-bold shrink-0 ml-2">
+              <Check size={18} className="stroke-[2.5]" />
+            </span>}
+          </button>
           <p className="text-xs opacity-60 mt-2">TCT/OCT/CCT, Lot Plan / Lease Plan, and Deed of Restrictions are required. References and attachments are optional.</p>
         </div>
 

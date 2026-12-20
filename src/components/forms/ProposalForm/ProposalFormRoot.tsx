@@ -58,7 +58,7 @@ export const ProposalFormRoot: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      saveIntakeRecord('proposal', result.data as Record<string, unknown>);
+      await saveIntakeRecord('proposal', result.data as Record<string, unknown>);
       setSubmitSuccess(true);
       toast.success('Proposal saved to this browser.');
       clearForm();

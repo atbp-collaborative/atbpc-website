@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { CheckCircle, Shield, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { InfoModal } from '@/components/modals/InfoModal';
@@ -63,7 +64,6 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   const [formData, setFormData] = useState<PartnerFormData>(PARTNER_FORM_INITIAL_DATA);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const [showConditionsModal, setShowConditionsModal] = useState(false);
   const [conditionsAcknowledged, setConditionsAcknowledged] = useState(false);
   const [isModalCheckboxChecked, setIsModalCheckboxChecked] = useState(false);
@@ -130,13 +130,14 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
   const canSubmit = isFormValid && conditionsAcknowledged;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     try {
-      saveIntakeRecord('partnership', { ...formData, variant });
-      setIsSubmitted(true);
+      await saveIntakeRecord('partnership', { ...formData, variant });
+      resetForm();
+      toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
       console.error('Could not save partner application locally', error);
       alert('Could not save this application in this browser. Please try again.');
@@ -147,7 +148,8 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
   const resetForm = () => {
     setFormData(PARTNER_FORM_INITIAL_DATA);
-    setIsSubmitted(false);
+    setConditionsAcknowledged(false);
+    setIsModalCheckboxChecked(false);
   };
 
   const inputBorderClass = isDarkMode
@@ -199,7 +201,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             {subtitle}
           </p>
         </div>
-        {isHeightConstrained && !isSubmitted && (
+        {isHeightConstrained && (
           <div className="hidden md:block lg:hidden w-full md:w-[45%] shrink-0">
             <ActionButtons isTop />
           </div>
@@ -207,7 +209,6 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
       </div>
 
       <AnimatePresence mode="wait">
-        {!isSubmitted ? (
           <motion.form
             key="application-form"
             id={formId}
@@ -400,27 +401,6 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
               </div>
             </div>
           </motion.form>
-        ) : (
-          <motion.div
-            key="success-card"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            className={`my-auto p-8 rounded-2xl border text-center space-y-4 max-w-md mx-auto ${inputBorderClass}`}
-          >
-            <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
-            <h2 className="text-h2 font-bold tracking-tight">Saved in this browser</h2>
-            <p className="text-caption opacity-80 leading-relaxed">
-              Prototype: this application is saved only in this browser and can be viewed in the local admin panel.
-            </p>
-            <button
-              onClick={resetForm}
-              className={`py-2 px-6 rounded-xl border text-caption font-semibold cursor-pointer ${inputBorderClass}`}
-            >
-              {submitAnotherLabel}
-            </button>
-          </motion.div>
-        )}
       </AnimatePresence>
 
       <InfoModal

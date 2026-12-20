@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState } from 'react';
 import { X, Mail, User, Shield, Lock, ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
@@ -30,6 +32,8 @@ export const CreateAdminAccountModal: React.FC<CreateAdminAccountModalProps> = (
   const [role, setRole] = useState<'admin' | 'editor'>('admin');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEscapeDismiss(isOpen, onClose);
 
   if (!isOpen) return null;
 

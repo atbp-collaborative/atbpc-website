@@ -201,6 +201,10 @@ export default function AdminLoginPage() {
       {/* Mandatory 2FA TOTP Enrollment Modal */}
       <TwoFactorSetupModal
         isOpen={is2FASetupOpen}
+        onCancel={() => {
+          setIs2FASetupOpen(false);
+          void cancel2FAChallenge();
+        }}
         canSkip={isGatePass}
         onSkip={() => setIs2FASetupOpen(false)}
         onComplete={() => {

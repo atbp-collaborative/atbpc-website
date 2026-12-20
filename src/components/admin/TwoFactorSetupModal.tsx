@@ -19,10 +19,12 @@ import {
 import { Button } from '@/components/primitives/buttons/Button';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
 
 interface TwoFactorSetupModalProps {
   isOpen: boolean;
   onComplete: () => void;
+  onCancel: () => void;
   canSkip?: boolean;
   onSkip?: () => void;
 }
@@ -30,6 +32,7 @@ interface TwoFactorSetupModalProps {
 export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   isOpen,
   onComplete,
+  onCancel,
   canSkip = false,
   onSkip,
 }) => {
@@ -43,6 +46,8 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+
+  useEscapeDismiss(isOpen, onCancel);
 
   // Generate 8 unique 8-character single-use recovery codes
   const generateBackupCodes = (): string[] => {

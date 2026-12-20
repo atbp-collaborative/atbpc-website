@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Shield, Save, Trash2 } from 'lucide-react';
@@ -51,6 +53,8 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+  useEscapeDismiss(isOpen, onClose);
+
   useEffect(() => {
     if (role) {
       setFormData({
@@ -70,15 +74,10 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
   }, [role, isOpen]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     }
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);

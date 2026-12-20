@@ -119,16 +119,17 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
       {value.length > 0 && (
         <div className="mt-3 space-y-2">
           {value.map((file, idx) => (
-            <div key={idx} className={`flex items-center justify-between p-2 rounded border ${styles.borderColor} bg-space-sparkle/5`}>
-              <div className="flex items-center space-x-3 overflow-hidden">
+            <div key={idx} className={`flex min-w-0 items-center justify-between gap-2 p-2 rounded border ${styles.borderColor} bg-space-sparkle/5`}>
+              <div className="flex min-w-0 flex-1 items-center space-x-3 overflow-hidden">
                 <FileIcon size={16} className="shrink-0 opacity-70" />
-                <span className="text-sm truncate font-medium opacity-90">{file.name}</span>
+                <span title={file.name} className="min-w-0 flex-1 text-sm truncate font-medium opacity-90">{file.name}</span>
                 <span className="text-xs opacity-50 shrink-0">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
               </div>
               <button
                 type="button"
                 onClick={() => removeFile(idx)}
-                className="p-1 rounded-full hover:bg-space-sparkle/20 transition-colors"
+                className="shrink-0 p-1 rounded-full hover:bg-space-sparkle/20 transition-colors"
+                aria-label={`Remove ${file.name}`}
                 title="Remove file"
               >
                 <X size={14} className="text-red-500" />
