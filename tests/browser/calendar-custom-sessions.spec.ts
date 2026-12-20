@@ -74,10 +74,14 @@ test('admin meet-ups preserve venue and address intake for all-day and multi-day
   const details = page.getByRole('dialog', { name: 'Session details', exact: true });
   await expect(details).toContainText('All day');
   await expect(details).toContainText('ATBP office');
-  await details.getByText('Full intake details', { exact: true }).click();
-  await expect(details.locator('pre')).toContainText('clientAddress');
-  await expect(details.locator('pre')).toContainText('Tirana');
-  await page.keyboard.press('Escape');
+  await expect(details.getByText('Full intake details', { exact: true })).toHaveCount(0);
+  await expect(details.locator('pre')).toHaveCount(0);
+  await details.getByRole('button', { name: 'Cancel session', exact: true }).click();
+  await expect(details.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
+  await details.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(details).toHaveCount(0);
+  await expect(page.getByText('Session approved successfully.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Schedule no longer available', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Create a session', exact: true }).click();
   await fillAdminIntake(page, true);
   await page.getByRole('button', { name: 'Multiple Days', exact: true }).click();

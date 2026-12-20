@@ -1,5 +1,7 @@
 'use client';
 
+import { SubmissionSuccess } from './SubmissionSuccess';
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -47,6 +49,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
     structure: initialStructure,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
   const [isModalCheckboxChecked, setIsModalCheckboxChecked] = useState(false);
@@ -261,6 +264,7 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
     try {
       await saveIntakeRecord('application', { ...formData, contactNumber: normalizePhone(formData.contactNumber), formType });
       resetForm();
+      setSubmitted(true);
       toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
       console.error('Could not submit application', error);
@@ -304,6 +308,8 @@ export const CareerForm: React.FC<CareerFormProps> = ({ initialStructure = '', f
       </button>
     </div>
   );
+
+  if (submitted) return <SubmissionSuccess title="Application Submitted Successfully" message="Thank you for your interest in growing with ATBP Collaborative. Our team will review your application and contact you about the next steps." />;
 
   return (
     <div

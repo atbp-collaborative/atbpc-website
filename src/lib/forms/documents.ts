@@ -49,7 +49,7 @@ export function getDocumentTotalBytes(files: DocumentFiles): number {
 
 export function isDocumentSetValid(
   fields: DocumentField[], delivery: DocumentDelivery | undefined,
-  files: DocumentFiles, requireAnyOf: string[] = [],
+  files: DocumentFiles, requireAnyOf: string[] = [], minimumDocuments = 1,
 ): boolean {
   const active = delivery || EMPTY_DOCUMENT_DELIVERY;
   if (active.mode === 'link') {
@@ -57,12 +57,12 @@ export function isDocumentSetValid(
     if (fields.some(field => active.folderNames[field.name]?.trim() && !isFolderName(active.folderNames[field.name]))) return false;
     if (fields.some(field => field.required && !isFolderName(active.folderNames[field.name]))) return false;
     if (requireAnyOf.length && !requireAnyOf.some(name => isFolderName(active.folderNames[name]))) return false;
-    return fields.some(field => isFolderName(active.folderNames[field.name]));
+    return fields.filter(field => isFolderName(active.folderNames[field.name])).length >= minimumDocuments;
   }
   if (getDocumentTotalBytes(files) > DOCUMENT_TOTAL_MAX_BYTES) return false;
   if (fields.some(field => field.required && !hasDocumentFile(files[field.name]))) return false;
   if (requireAnyOf.length && !requireAnyOf.some(name => hasDocumentFile(files[name]))) return false;
-  return fields.some(field => hasDocumentFile(files[field.name]));
+  return fields.filter(field => hasDocumentFile(files[field.name])).length >= minimumDocuments;
 }
 
 export function documentDraftDirty(

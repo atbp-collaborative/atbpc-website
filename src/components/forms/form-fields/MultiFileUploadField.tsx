@@ -104,7 +104,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         onClick={() => inputRef.current?.click()}
       >
         <Upload className="opacity-50 mb-2" size={24} />
-        <p className="text-sm opacity-80 text-center">Click or drag files here to upload</p>
+        <p className="text-sm opacity-80 text-center">Click to Upload {accept === '.pdf' ? '(PDF only)' : ''}</p>
       </div>
       
       <input

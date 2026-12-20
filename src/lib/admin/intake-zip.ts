@@ -1,4 +1,5 @@
 import type { IntakeRecord } from './intake';
+import { intakeCsv } from './intake-export';
 
 export type IntakeFile = { field: string; name: string; blob: Blob };
 
@@ -37,15 +38,19 @@ export function intakeZipNames(record: IntakeRecord): { filename: string; folder
 
 // ZIP store method: preserves original bytes without recompressing uploaded PDFs.
 export async function createIntakeZip(record: IntakeRecord, files: IntakeFile[]): Promise<Blob> {
-  const { folder } = intakeZipNames(record);
+  const { folder, filename } = intakeZipNames(record);
+  const entries = files.map(file => {
+    const label = DOCUMENT_FOLDERS[file.field] || file.field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+    return { name: file.name, blob: file.blob, directory: safeComponent(label) };
+  });
+  entries.push({ name: filename.replace(/\.zip$/, '.csv'), blob: new Blob([intakeCsv(record)], { type: 'text/csv;charset=utf-8' }), directory: '' });
   const usedPaths = new Set<string>();
   const parts: BlobPart[] = [];
   const directory: BlobPart[] = [];
   let offset = 0;
   let directorySize = 0;
-  for (const file of files) {
-    const label = DOCUMENT_FOLDERS[file.field] || file.field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
-    const prefix = `${folder}/${safeComponent(label)}/`;
+  for (const file of entries) {
+    const prefix = `${folder}/${file.directory ? `${file.directory}/` : ''}`;
     const original = safeComponent(file.name);
     const dot = original.lastIndexOf('.');
     const stem = dot > 0 ? original.slice(0, dot) : original;
@@ -88,8 +93,8 @@ export async function createIntakeZip(record: IntakeRecord, files: IntakeFile[])
   const end = new Uint8Array(22);
   const view = new DataView(end.buffer);
   view.setUint32(0, 0x06054b50, true);
-  view.setUint16(8, files.length, true);
-  view.setUint16(10, files.length, true);
+  view.setUint16(8, entries.length, true);
+  view.setUint16(10, entries.length, true);
   view.setUint32(12, directorySize, true);
   view.setUint32(16, offset, true);
   return new Blob([...parts, ...directory, end], { type: 'application/zip' });

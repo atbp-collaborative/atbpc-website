@@ -250,7 +250,7 @@ export function isPartnerDocumentsValid(
   if (variant === 'builder') return true;
   const files = Object.fromEntries(getPartnerDocumentFields(variant).map(field => [field.name, docs[field.name as keyof typeof docs]]));
   return isDocumentSetValid(getPartnerDocumentFields(variant), docs.documentDelivery, files,
-    variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : []);
+    variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : [], variant === 'consultant' ? 3 : 1);
 }
 
 type PartnerValidationData = Pick<PartnerFormData, 'companyName' | 'firstName' | 'lastName' | 'message' | 'addresses' | 'emails' | 'contacts'> & Partial<PartnerFormData>;

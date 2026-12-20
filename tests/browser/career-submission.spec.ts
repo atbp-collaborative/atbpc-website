@@ -37,7 +37,7 @@ async function fillApprenticeship(page: Page) {
   await expect(page.getByRole('button', { name: 'Submit Application', exact: true }).filter({ visible: true })).toBeEnabled();
 }
 
-for (const translated of [false, true]) test(`apprenticeship submits and resets without a rendering error${translated ? ' after text translation' : ''}`, async ({ page }) => {
+for (const translated of [false, true]) test(`apprenticeship displays success without a rendering error${translated ? ' after text translation' : ''}`, async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -59,8 +59,8 @@ for (const translated of [false, true]) test(`apprenticeship submits and resets 
   }
   await page.getByRole('button', { name: 'Submit Application', exact: true }).filter({ visible: true }).click();
   await expect(page.getByText('Application Submitted!', { exact: true })).toBeVisible();
-  await expect(page.locator('input[name="firstName"]')).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'Submit Application', exact: true }).filter({ visible: true })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Application Submitted Successfully', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit Application', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

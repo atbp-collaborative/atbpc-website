@@ -46,6 +46,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [backupCodesDownloaded, setBackupCodesDownloaded] = useState(false);
 
   useEscapeDismiss(isOpen, onCancel);
 
@@ -68,6 +69,8 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    setBackupCodesDownloaded(false);
+    setIsSuccess(false);
     let isMounted = true;
     const startEnrollment = async () => {
       setIsEnrolling(true);
@@ -159,6 +162,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    setBackupCodesDownloaded(true);
     toast.success('Backup codes file downloaded: atbp-admin-backup-codes.txt');
   };
 
@@ -269,6 +273,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
             <Button
               type="filled"
               onClick={onComplete}
+              disabled={!backupCodesDownloaded}
               fullWidth
               className="!py-3.5 text-caption font-semibold cursor-pointer"
             >

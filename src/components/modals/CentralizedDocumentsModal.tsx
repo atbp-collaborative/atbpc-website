@@ -26,13 +26,14 @@ interface Props {
   isDarkMode: boolean;
   requireAnyOf?: string[];
   saveLabel?: string;
+  minimumDocuments?: number;
 }
 
 const blank = (mode: 'upload' | 'link'): ModalValue => ({
   delivery: { ...EMPTY_DOCUMENT_DELIVERY, mode, folderNames: {} }, files: {},
 });
 
-export function CentralizedDocumentsModal({ isOpen, onClose, onSave, title, fields, initialValue, isDarkMode, requireAnyOf = [], saveLabel = 'Save Documents' }: Props) {
+export function CentralizedDocumentsModal({ isOpen, onClose, onSave, title, fields, initialValue, isDarkMode, requireAnyOf = [], minimumDocuments = 1, saveLabel = 'Save Documents' }: Props) {
   const [draft, setDraft] = useState<ModalValue>(() => blank('upload'));
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const savedRef = useRef<ModalValue>(initialValue);
@@ -57,7 +58,7 @@ export function CentralizedDocumentsModal({ isOpen, onClose, onSave, title, fiel
 
   const dirty = documentDraftDirty(savedRef.current, draft);
   const totalBytes = getDocumentTotalBytes(draft.files);
-  const isValid = isDocumentSetValid(fields, draft.delivery, draft.files, requireAnyOf);
+  const isValid = isDocumentSetValid(fields, draft.delivery, draft.files, requireAnyOf, minimumDocuments);
   const currentSize = totalBytes === 0 ? '0 MB' : totalBytes < 0.01 * 1024 * 1024
     ? '<0.01 MB' : `${(totalBytes / (1024 * 1024)).toFixed(2)} MB`;
   const sizeLabel = `${currentSize} / 4 MB`;
@@ -148,6 +149,7 @@ export function CentralizedDocumentsModal({ isOpen, onClose, onSave, title, fiel
         </div>
       </div>
       <div className="p-6 sm:p-8 overflow-y-auto space-y-6">
+        {minimumDocuments > 1 && <p className="text-caption font-medium" role="note">At least {minimumDocuments} supporting documents are required, including a PRC or PTR license. When sharing a link, provide a folder name for each supporting document.</p>}
         <label className="flex items-center justify-between gap-4 rounded-xl border border-space-sparkle/30 p-3 cursor-pointer text-caption">
           <span>My documents total more than 4 MB — share a folder link instead</span>
           <input type="checkbox" role="switch" aria-label="Share a folder link instead of uploading files" checked={draft.delivery.mode === 'link'} onChange={requestSwitch} className="h-5 w-5 accent-space-sparkle shrink-0" />
@@ -156,9 +158,9 @@ export function CentralizedDocumentsModal({ isOpen, onClose, onSave, title, fiel
           <div><label htmlFor="shared-folder-url" className={styles.label}>Shared folder link *</label><input id="shared-folder-url" type="url" value={draft.delivery.sharedFolderUrl} onChange={e => setDraft(prev => ({ ...prev, delivery: { ...prev.delivery, sharedFolderUrl: e.target.value } }))} placeholder="https://drive.google.com/..." className={styles.input} />{draft.delivery.sharedFolderUrl && !isSharedFolderUrl(draft.delivery.sharedFolderUrl) && <p className="text-red-500 text-mini mt-1">Enter a Google Drive, OneDrive, or iCloud HTTPS sharing link.</p>}</div>
           <p className="text-caption opacity-75">Please organize your documents into clearly named folders in the shared drive. We appreciate it—it helps us find and review each item. Make sure the link gives our team access.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{fields.map(field => <div key={field.name}><label htmlFor={`folder-${field.name}`} className={styles.label}>{field.label}{field.required && ' *'}</label><input id={`folder-${field.name}`} type="text" value={draft.delivery.folderNames[field.name] || ''} onChange={e => updateFolder(field.name, e.target.value)} placeholder="Folder name in shared drive" className={styles.input} />{draft.delivery.folderNames[field.name]?.trim() && !isFolderName(draft.delivery.folderNames[field.name]) && <p className="text-red-500 text-mini mt-1">Enter a folder name, without slashes.</p>}</div>)}</div>
-        </> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{fields.map(field => <div key={field.name} className="min-w-0">
+        </> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{fields.map(field => <div key={field.name} className={field.multiple ? "min-w-0 sm:col-span-2" : "min-w-0"}>
           {field.multiple ? <MultiFileUploadField name={field.name} label={field.label} accept={field.accept || '.pdf'} value={Array.isArray(draft.files[field.name]) ? draft.files[field.name] as { name: string; type: string; size: number; content: string }[] : []} onChange={(_, value) => updateFile(field.name, value)} isDarkMode={isDarkMode} maxBytes={DOCUMENT_TOTAL_MAX_BYTES} canAcceptFile={(file, pending) => totalBytes + pending + file.size > DOCUMENT_TOTAL_MAX_BYTES ? 'All documents together must be 4 MB or smaller. Switch to a shared folder link for larger files.' : null} />
-            : <FileUploadField name={field.name} label={field.label} required={field.required} accept={field.accept || '.pdf'} typeHint={field.accept === '.pdf,.jpg,.jpeg,.gif,.png' ? '(PDF, JPG, GIF, PNG)' : '(PDF only)'} value={draft.files[field.name] && !Array.isArray(draft.files[field.name]) ? draft.files[field.name] as File : null} onChange={(_, value) => updateFile(field.name, value)} isDarkMode={isDarkMode} variant="compact" onRemove={() => updateFile(field.name, null)} maxBytes={DOCUMENT_TOTAL_MAX_BYTES} canAcceptFile={file => totalBytes - existingFileSize(field.name) + file.size > DOCUMENT_TOTAL_MAX_BYTES ? 'All documents together must be 4 MB or smaller. Switch to a shared folder link for larger files.' : null} />}
+            : <FileUploadField name={field.name} label={field.label} required={field.required} dropHint="Click to Upload" accept={field.accept || '.pdf'} typeHint={field.accept === '.pdf,.jpg,.jpeg,.gif,.png' ? '(PDF, JPG, GIF, PNG)' : '(PDF only)'} value={draft.files[field.name] && !Array.isArray(draft.files[field.name]) ? draft.files[field.name] as File : null} onChange={(_, value) => updateFile(field.name, value)} isDarkMode={isDarkMode} variant="compact" onRemove={() => updateFile(field.name, null)} maxBytes={DOCUMENT_TOTAL_MAX_BYTES} canAcceptFile={file => totalBytes - existingFileSize(field.name) + file.size > DOCUMENT_TOTAL_MAX_BYTES ? 'All documents together must be 4 MB or smaller. Switch to a shared folder link for larger files.' : null} />}
         </div>)}</div>}
       </div>
       <div className="p-4 px-6 border-t border-current/10 flex justify-end"><button type="button" disabled={!isValid} onClick={save} className="rounded-xl py-2 px-6 bg-space-sparkle text-white text-caption font-semibold disabled:opacity-40 disabled:cursor-not-allowed">{saveLabel}</button></div>

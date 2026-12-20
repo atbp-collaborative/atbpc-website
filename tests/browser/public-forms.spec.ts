@@ -248,7 +248,7 @@ test.describe('public intake forms', () => {
     await page.getByRole('button', { name: '7:00 PM, available' }).click();
     await page.getByRole('button', { name: 'Schedule Your Session' }).click();
     await page.getByRole('button', { name: 'Submit request' }).click();
-    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Discovery Session Request Submitted', exact: true })).toBeVisible();
     expect(submitted).toMatchObject({ meetingType: 'online', date, startTime: '19:00', endTime: '19:30', firstName: 'Alex', lastName: 'Santos' });
   });
 
@@ -286,7 +286,7 @@ test.describe('public intake forms', () => {
     await page.getByRole('button', { name: 'All Day, available' }).click();
     await page.getByRole('button', { name: 'Schedule Your Session' }).click();
     await page.getByRole('button', { name: 'Submit request' }).click();
-    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Discovery Session Request Submitted', exact: true })).toBeVisible();
     expect(submitted).toMatchObject({ meetingType: 'meet-up', bookingMode: 'timed', date, startTime: 'all-day', venue: 'ATBP office' });
   });
 
@@ -306,7 +306,7 @@ test.describe('public intake forms', () => {
     await page.getByRole('button', { name: formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }).click();
     await page.getByRole('button', { name: 'Schedule Your Session' }).click();
     await page.getByRole('button', { name: 'Submit request' }).click();
-    await expect(page.getByText('Request submitted for approval.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Discovery Session Request Submitted', exact: true })).toBeVisible();
     expect(submitted).toMatchObject({ meetingType: 'meet-up', bookingMode: 'all-day', date, endDate: date, startTime: '' });
   });
 

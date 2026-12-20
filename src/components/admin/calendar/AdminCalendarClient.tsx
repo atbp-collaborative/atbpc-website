@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { ArrowUpRight, Plus } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
@@ -19,7 +20,8 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
   const { user, isLoading } = useAdminAuth();
   const allowed = !isLoading && (user?.role === 'admin' || user?.role === 'superadmin');
   const { state, error: loadError, refresh } = useCalendarData('admin', allowed);
-  const [actionError, setActionError] = useState('');
+  const [actionFailure, setActionFailure] = useState<{ id: string; message: string } | null>(null);
+  const actionError = actionFailure && !(state?.requests.some(request => request.id === actionFailure.id && request.status === 'approved') && actionFailure.message.toLowerCase().includes('schedule no longer available')) ? actionFailure.message : '';
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [selectedId, setSelectedId] = useState<string>('');
   const [tab, setTab] = useState<'schedule' | 'requests'>('schedule');
@@ -38,8 +40,8 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
   const selected = filtered.find((request) => request.id === selectedId) ?? filtered[0];
 
   async function setStatus(id: string, status: DemoRequestStatus) {
-    if (busy) return;
-    setActionError('');
+    if (busy) return false;
+    setActionFailure(null);
     setBusy(true);
     try {
       if (isCalendarPreview) updateCalendarPreview({ id, status });
@@ -53,8 +55,13 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || 'Unable to update request');
       }
+      setActionFailure(null);
+      if (status !== 'approved') toast.success(status === 'rejected' ? 'Session rejected.' : 'Session cancelled.');
+      return true;
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Unable to update request');
+      const message = error instanceof Error ? error.message : 'Unable to update request';
+      setActionFailure({ id, message });
+      return false;
     } finally {
       await refresh();
       setBusy(false);
@@ -96,7 +103,7 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
               <div className="mt-5 space-y-2">
                 {filtered.length === 0 && <p className="rounded-xl border border-dashed border-black/15 p-8 text-center text-caption opacity-60 dark:border-white/15">No requests in this view.</p>}
                 {filtered.map((request) => (
-                  <button key={request.id} type="button" onClick={() => setSelectedId(request.id)} className={`flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer ${selected?.id === request.id ? 'border-space-sparkle bg-space-sparkle/5' : 'border-black/10 hover:border-space-sparkle/40 dark:border-white/10'}`}>
+                  <button key={request.id} type="button" onClick={() => setSelectedId(request.id)} className={`flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer ${selected?.id === request.id ? 'border-space-sparkle bg-space-sparkle/5' : 'border-black/10 hover:bg-space-sparkle/5 hover:border-space-sparkle/40 dark:border-white/10'}`}>
                     <span className="min-w-0"><span className="block truncate text-caption font-semibold">{request.name}</span><span className="mt-1 block text-mini opacity-60">{DEMO_EVENT_TYPES[request.meetingType].label} · {formatDemoDate(request.date)}{request.kind === 'all-day' && request.endDate ? `–${formatDemoDate(request.endDate)} · Multiple Days` : request.kind === 'quick-all-day' ? ' · All Day' : ` · ${formatDemoTime(request.time)}`}</span></span>
                     <StatusBadge status={request.status} />
                   </button>
@@ -105,7 +112,7 @@ export function AdminCalendarClient({ initialDate, initialSessionId }: { initial
             </section>
 
             <section className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6">
-              {selected ? <SessionDetails session={selected} busy={busy} onStatus={setStatus} /> : <p className="text-caption opacity-60">Select a request to view its details.</p>}
+              {selected ? <SessionDetails session={selected} busy={busy} onStatus={async (id, status) => { const updated = await setStatus(id, status); if (updated && status === 'approved') toast.success('Session approved successfully.'); return updated; }} /> : <p className="text-caption opacity-60">Select a request to view its details.</p>}
             </section>
           </div>
         )}

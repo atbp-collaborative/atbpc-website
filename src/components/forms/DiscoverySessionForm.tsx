@@ -1,5 +1,8 @@
 'use client';
 
+import { toast } from 'sonner';
+import { SubmissionSuccess } from './SubmissionSuccess';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useTheme } from '@/context/ThemeContext';
@@ -166,6 +169,7 @@ export const DiscoverySessionForm: React.FC = () => {
       setIsConfirmationOpen(false);
       setAllDaySelection(null, null);
       setSubmitted(true);
+      toast.success('Discovery session request submitted successfully.');
       await refreshCalendar();
     } catch (error) {
       setIsConfirmationOpen(false);
@@ -175,6 +179,8 @@ export const DiscoverySessionForm: React.FC = () => {
       submittingRef.current = false;
     }
   }
+
+  if (submitted) return <SubmissionSuccess title="Discovery Session Request Submitted" message="Thank you for scheduling a discovery session with ATBP Collaborative. Our team will review your requested schedule and contact you to confirm the session and meeting details." />;
 
   return (
     <div className="w-full flex-1 min-h-0 max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none">

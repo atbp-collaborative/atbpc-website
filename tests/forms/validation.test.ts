@@ -121,6 +121,7 @@ function partner(variant: 'supplier' | 'builder' | 'consultant') {
     contacts: [{ number: '09171234567', description: 'Mobile' }],
     emails: [{ email: 'alex@example.com', description: 'Work' }],
     category: 'Division 03 — Concrete', catalog: upload,
+    secRegistration: upload, birRegistration: upload,
     specialty: 'Architecture', licenseLink: 'https://example.com/license', prcLicense: upload,
   };
 }
@@ -244,13 +245,22 @@ describe('partner applications', () => {
     const supplier = { ...partner('supplier'), catalog: null, documentDelivery: { mode: 'link' as const, sharedFolderUrl: 'https://1drv.ms/f/example', folderNames: { catalog: 'Catalog' } } };
     expect(isPartnerFormDataValid(supplier, 'supplier')).toBe(true);
     const consultant = { ...partner('consultant'), prcLicense: null, ptrLicense: null,
-      documentDelivery: { mode: 'link' as const, sharedFolderUrl: 'https://drive.google.com/drive/folders/credentials', folderNames: { prcLicense: 'PRC' } } };
+      documentDelivery: { mode: 'link' as const, sharedFolderUrl: 'https://drive.google.com/drive/folders/credentials', folderNames: { prcLicense: 'PRC', secRegistration: 'SEC', birRegistration: 'BIR' } } };
     expect(isPartnerFormDataValid(consultant, 'consultant')).toBe(true);
   });
 
   it('requires builder specialty and license link', () => {
     expect(isPartnerFormDataValid({ ...partner('builder'), specialty: '' }, 'builder')).toBe(false);
     expect(isPartnerFormDataValid({ ...partner('builder'), licenseLink: '' }, 'builder')).toBe(false);
+  });
+
+  it('requires three consultant supporting documents in upload and link modes', () => {
+    const data = { ...partner('consultant'), secRegistration: null, birRegistration: null };
+    expect(isPartnerFormDataValid(data, 'consultant')).toBe(false);
+    expect(isPartnerFormDataValid({ ...data, secRegistration: upload }, 'consultant')).toBe(false);
+    expect(isPartnerFormDataValid({ ...data, secRegistration: upload, birRegistration: upload }, 'consultant')).toBe(true);
+    const documentDelivery = { mode: 'link' as const, sharedFolderUrl: 'https://drive.google.com/drive/folders/credentials', folderNames: { prcLicense: 'PRC', secRegistration: 'SEC' } };
+    expect(isPartnerFormDataValid({ ...partner('consultant'), documentDelivery }, 'consultant')).toBe(false);
   });
 
   it('requires consultant credentials', () => {

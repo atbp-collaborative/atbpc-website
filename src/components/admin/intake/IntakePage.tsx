@@ -2,10 +2,10 @@
 
 import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Download, Eye, FileText, Search, Trash2, X } from 'lucide-react';
+import { Download, Eye, FileText, Loader2, Search, Trash2, X } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
@@ -32,10 +32,8 @@ const APPLICATION_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cel
 
 const PARTNERSHIP_VISIBILITY = ['', 'hidden sm:table-cell', 'hidden md:table-cell', 'hidden md:table-cell', 'hidden xl:table-cell'];
 
-function downloadRecord(record: IntakeRecord, format: 'json' | 'csv' = 'json') {
-  const blob = format === 'csv' ? new Blob([intakeCsv(record)], { type: 'text/csv;charset=utf-8' })
-    : new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, `${record.folderName}.${format}`);
+function downloadRecord(record: IntakeRecord) {
+  downloadBlob(new Blob([intakeCsv(record)], { type: 'text/csv;charset=utf-8' }), intakeZipNames(record).filename.replace(/\.zip$/, '.csv'));
 }
 
 export function IntakePage({ kind }: { kind: IntakeKind }) {
@@ -49,15 +47,11 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<IntakeRecord | null>(null);
   const [toDelete, setToDelete] = useState<IntakeRecord | null>(null);
-  const [downloadChoice, setDownloadChoice] = useState(false);
-  const downloadControl = useRef<HTMLDivElement>(null);
-  const downloadButton = useRef<HTMLButtonElement>(null);
   const [downloadingFiles, setDownloadingFiles] = useState(false);
   const config = CONFIG[kind];
   const columnVisibility = kind === 'proposal' ? PROPOSAL_VISIBILITY : kind === 'partnership' ? PARTNERSHIP_VISIBILITY : APPLICATION_VISIBILITY;
   const openRecord = (record: IntakeRecord) => {
     setSelected(record);
-    setDownloadChoice(false);
   };
   const downloadFiles = async (record: IntakeRecord) => {
     setDownloadingFiles(true);
@@ -72,27 +66,6 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
   useEscapeDismiss(Boolean(selected), () => setSelected(null));
 
   const allowed = user?.role === 'admin' || user?.role === 'superadmin';
-
-  useEffect(() => {
-    if (!downloadChoice || !selected) return;
-    downloadControl.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    const dismissOutside = (event: PointerEvent) => {
-      if (!downloadControl.current?.contains(event.target as Node)) setDownloadChoice(false);
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setDownloadChoice(false);
-        downloadButton.current?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
-    };
-  }, [downloadChoice, selected]);
 
   useEffect(() => {
     if (!isLoading && !allowed) router.replace('/admin/dashboard');
@@ -121,10 +94,11 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
     [record.title, record.secondary, record.tertiary, record.folderName, ...(kind === 'proposal' ? proposalCells(record) : applicationCells(record))].join(' ').toLowerCase().includes(query.toLowerCase())
   ).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)), [records, query, kind]);
 
-  if (isLoading || !allowed) return null;
+  if (!isLoading && !allowed) return null;
 
   const surface = isDarkMode ? 'bg-vintage-charcoal/70 border-white/10' : 'bg-white border-black/10 shadow-xs';
-  return <div className="flex-1 min-h-screen">
+  return <div className="relative flex-1 min-h-screen" aria-busy={isLoading || loadingRecords}>
+    {(isLoading || loadingRecords) && <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/20 backdrop-blur-sm dark:bg-black/20"><div role="status" className="flex flex-col items-center gap-3"><Loader2 size={32} className="animate-spin text-space-sparkle" /><span className="text-caption">Loading submissions...</span></div></div>}
     <AdminHeader title={config.title.toLowerCase()} breadcrumbs={[{ label: 'Admin', href: '/admin/dashboard' }, { label: config.title }]} />
     <div className="max-w-7xl mx-auto w-full p-4 sm:p-8 space-y-5">
       <div className={`rounded-xl border p-5 ${surface}`}>
@@ -153,7 +127,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         </table></div>
         {!loadingRecords && !loadError && visible.length === 0 && <div className="py-16 px-4 text-center opacity-60"><FileText size={30} className="mx-auto mb-3" /><p>{query ? 'No records match your search.' : config.empty}</p></div>}
       </div>
-      <p className="text-micro opacity-60">Download submission data as JSON or CSV and uploaded documents as ZIP.</p>
+      <p className="text-micro opacity-60">Download submission data as CSV, or download uploaded documents and their CSV summary together as ZIP.</p>
     </div>
 
     {selected && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
@@ -163,17 +137,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         <IntakeDetails key={selected.id} record={selected} />
         <div className="flex flex-wrap justify-end items-center gap-2 mt-6">
           {selected.files.length > 0 && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing ZIP...' : 'Download ZIP'}</button>}
-          <div ref={downloadControl} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDownloadChoice(false); }}>
-            <button ref={downloadButton} onClick={() => setDownloadChoice(!downloadChoice)} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setDownloadChoice(true); } }} aria-haspopup="menu" aria-expanded={downloadChoice} aria-controls={downloadChoice ? 'intake-download-formats' : undefined} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download Data</button>
-            {downloadChoice && <div id="intake-download-formats" role="menu" aria-label="Download data format" className={`absolute right-0 bottom-full z-10 mb-2 w-48 rounded-lg border p-1 shadow-lg ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`} onKeyDown={event => {
-              const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-              const index = items.indexOf(document.activeElement as HTMLButtonElement);
-              const next = event.key === 'ArrowDown' ? (index + 1) % items.length : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : -1;
-              if (next >= 0) { event.preventDefault(); items[next]?.focus(); }
-            }}>
-              {(['json', 'csv'] as const).map(format => <button key={format} role="menuitem" onClick={() => { downloadRecord(selected, format); setDownloadChoice(false); downloadButton.current?.focus(); }} className="block w-full rounded-md px-3 py-2 text-left text-caption hover:bg-space-sparkle/10 focus-visible:bg-space-sparkle/10">Download as {format.toUpperCase()}</button>)}
-            </div>}
-          </div>
+          <button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download CSV</button>
         </div>
       </section>
     </div>}

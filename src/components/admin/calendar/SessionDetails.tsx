@@ -13,7 +13,7 @@ export function sessionTime(request: DemoRequest) {
 }
 
 export function SessionDetails({ session, busy, onStatus }: {
-  session: DemoRequest; busy: boolean; onStatus: (id: string, status: DemoRequestStatus) => Promise<void>;
+  session: DemoRequest; busy: boolean; onStatus: (id: string, status: DemoRequestStatus) => Promise<boolean>;
 }) {
   const rows = [
     ['Project', session.project], ['Session', DEMO_EVENT_TYPES[session.meetingType].label],
@@ -32,7 +32,6 @@ export function SessionDetails({ session, busy, onStatus }: {
     <dl className="mt-5 divide-y divide-black/10 border-y border-black/10 text-caption dark:divide-white/10 dark:border-white/10">
       {rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-3 py-3"><dt className="opacity-55">{label}</dt><dd className="max-w-full break-words text-right font-semibold">{value}</dd></div>)}
     </dl>
-    {session.details && <details className="mt-5 rounded-xl border border-black/10 p-4 text-caption dark:border-white/10"><summary className="cursor-pointer font-semibold">Full intake details</summary><pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-mini">{JSON.stringify(session.details, null, 2)}</pre></details>}
     <div className="mt-6 flex flex-wrap gap-2">
       {session.status !== 'approved' && <button disabled={busy} type="button" onClick={() => void onStatus(session.id, 'approved')} className="rounded-xl bg-space-sparkle px-4 py-2.5 text-caption font-semibold text-white disabled:opacity-40 cursor-pointer">Approve</button>}
       {session.status === 'pending' && <button disabled={busy} type="button" onClick={() => void onStatus(session.id, 'rejected')} className="rounded-xl border border-black/15 px-4 py-2.5 text-caption dark:border-white/15 disabled:opacity-40 cursor-pointer">Reject</button>}

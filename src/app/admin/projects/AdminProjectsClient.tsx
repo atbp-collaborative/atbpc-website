@@ -1030,7 +1030,7 @@ export function AdminProjectsClient({
                 </Button>
               </>
             )}
-            {!isEditor && (
+            {!isEditor && filteredProjects.length > 0 && (
               <Button type="filled" onClick={startCreate} className="!py-2 !px-4 text-mini font-semibold">
                 <Plus size={14} className="mr-1 inline" /> Add Project
               </Button>
@@ -1389,7 +1389,7 @@ export function AdminProjectsClient({
             <FolderKanban size={32} className="mx-auto opacity-30 text-space-sparkle" />
             <p className="text-caption opacity-60">No projects found matching current criteria.</p>
             {!isEditor && (
-            <Button type="filled" onClick={startCreate} className="!py-1.5 !px-4 text-mini">
+            <Button type="filled" onClick={startCreate} className="mx-auto !py-1.5 !px-4 text-mini">
               Add New Project
             </Button>
           )}

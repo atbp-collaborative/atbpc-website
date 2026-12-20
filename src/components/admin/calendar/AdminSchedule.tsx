@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CalendarDemoState, DemoRequest, DemoRequestStatus, WEEKDAY_LABELS, addDemoMonths, demoWeekday, formatDemoDate, sessionsOnDate, todayInManila } from '@/lib/calendar/calendar-demo';
 import { CalendarDialog } from './CalendarDialog';
 import { SessionDetails, StatusBadge, sessionTime } from './SessionDetails';
 
 export function AdminSchedule({ state, busy, error, onStatus, selectedDate, onDateChange, initialSessionId }: {
-  state: CalendarDemoState; busy: boolean; error: string; onStatus: (id: string, status: DemoRequestStatus) => Promise<void>; selectedDate: string; onDateChange: (date: string) => void; initialSessionId?: string;
+  state: CalendarDemoState; busy: boolean; error: string; onStatus: (id: string, status: DemoRequestStatus) => Promise<boolean>; selectedDate: string; onDateChange: (date: string) => void; initialSessionId?: string;
 }) {
   const today = todayInManila();
   const date = selectedDate;
@@ -29,7 +30,7 @@ export function AdminSchedule({ state, busy, error, onStatus, selectedDate, onDa
         <div className="grid grid-cols-7 gap-1 sm:gap-2">{WEEKDAY_LABELS.map(day => <span key={day} className="py-2 text-center text-micro font-mono uppercase opacity-55">{day}</span>)}
           {cells.map((day, index) => {
             if (!day) return <div key={`empty-${index}`} />;
-            const entries = sessionsOnDate(state, day);
+            const entries = sessionsOnDate(state, day).filter(item => item.status !== 'rejected');
             const active = entries.filter(item => ['pending', 'approved'].includes(item.status));
             return <button key={day} type="button" data-calendar-date={day} aria-label={`${formatDemoDate(day, { month: 'long', day: 'numeric', year: 'numeric' })}, ${entries.length} sessions`} aria-pressed={date === day} onClick={() => onDateChange(day)}
               className={`flex min-h-16 flex-col items-center justify-between rounded-xl border p-2 text-caption transition-colors sm:min-h-24 ${date === day ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-black/5 hover:border-space-sparkle/50 dark:border-white/10'} cursor-pointer`}>
@@ -42,9 +43,9 @@ export function AdminSchedule({ state, busy, error, onStatus, selectedDate, onDa
       </section>
       <section aria-label="Sessions for selected day" className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-vintage-charcoal sm:p-6">
         <p className="text-micro font-mono uppercase tracking-widest text-space-sparkle">Daily sessions</p><h3 className="mt-2 text-body font-semibold">{formatDemoDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
-        <div className="mt-5 space-y-3">{sessions.length ? sessions.map(item => <button type="button" key={item.id} onClick={() => setOpened(item)} className="w-full rounded-xl border border-black/10 p-4 text-left hover:border-space-sparkle/50 dark:border-white/10 cursor-pointer"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-mini font-semibold">{sessionTime(item)}</span><StatusBadge status={item.status} /></div><p className="mt-3 text-caption font-semibold">{item.name}</p><p className="mt-1 text-mini opacity-60">{item.project}</p>{item.source === 'admin' && <p className="mt-2 text-micro opacity-55">Created by admin</p>}</button>) : <div className="rounded-xl border border-dashed border-black/15 px-4 py-12 text-center dark:border-white/15"><p className="text-caption font-semibold">No sessions on this day</p><p className="mt-2 text-mini opacity-60">Choose another date or create a session.</p></div>}</div>
+        <div className="mt-5 space-y-3">{sessions.length ? sessions.map(item => <button type="button" key={item.id} onClick={() => setOpened(item)} className="w-full rounded-xl border border-black/10 p-4 text-left transition-colors hover:bg-space-sparkle/5 hover:border-space-sparkle/50 dark:border-white/10 cursor-pointer"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-mini font-semibold">{sessionTime(item)}</span><StatusBadge status={item.status} /></div><p className="mt-3 text-caption font-semibold">{item.name}</p><p className="mt-1 text-mini opacity-60">{item.project}</p><span className="mt-3 inline-flex rounded-lg border border-space-sparkle/30 px-3 py-1 text-mini font-semibold text-space-sparkle">View</span>{item.source === 'admin' && <p className="mt-2 text-micro opacity-55">Created by admin</p>}</button>) : <div className="rounded-xl border border-dashed border-black/15 px-4 py-12 text-center dark:border-white/15"><p className="text-caption font-semibold">No sessions on this day</p><p className="mt-2 text-mini opacity-60">Choose another date or create a session.</p></div>}</div>
       </section>
     </div>
-    {session && <CalendarDialog title="Session details" busy={busy} onClose={() => setOpened(null)}><SessionDetails session={session} busy={busy} onStatus={onStatus} />{error && <p role="alert" className="mt-4 text-caption text-rose-700 dark:text-rose-300">{error}</p>}</CalendarDialog>}
+    {session && <CalendarDialog title="Session details" busy={busy} onClose={() => setOpened(null)}><SessionDetails session={session} busy={busy} onStatus={async (id, status) => { const updated = await onStatus(id, status); if (updated && status === 'approved') { setOpened(null); toast.success('Session approved successfully.'); } return updated; }} />{error && <p role="alert" className="mt-4 text-caption text-rose-700 dark:text-rose-300">{error}</p>}</CalendarDialog>}
   </>;
 }

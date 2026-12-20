@@ -2,19 +2,40 @@ import { capitalizeIntakeText, unbracketRole } from './intake-display';
 import type { IntakeRecord } from './intake';
 
 export function intakeCsv(record: IntakeRecord): string {
-  const fields: [string, unknown][] = [];
-  function flatten(value: unknown, path: string) {
-    if (value && typeof value === 'object') {
-      Object.entries(value).forEach(([key, item]) => flatten(item, path ? `${path}.${key}` : key));
-    } else fields.push([path, value ?? '']);
-  }
-  flatten(record, '');
+  const fields = Object.entries(simplifiedIntakeRecord(record));
   const escape = (value: unknown) => {
     const text = String(value);
     // Keep spreadsheet programs from treating user input as formulas.
     return `"${(/^[\s]*[=+@-]/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`;
   };
   return '\ufeff' + [fields.map(([key]) => escape(key)).join(','), fields.map(([, value]) => escape(value)).join(',')].join('\r\n');
+}
+
+/** Public-facing submission summary used by both JSON and CSV downloads. */
+export function simplifiedIntakeRecord(record: IntakeRecord): Record<string, string> {
+  const d = record.details;
+  const text = (value: unknown): string => Array.isArray(value) ? value.map(text).filter(Boolean).join('; ') : typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const items = (value: unknown) => Array.isArray(value) ? value.map(object) : [];
+  const address = (value: unknown) => { const a = object(value); return [text(a.cityName), text(a.provinceName)].filter(Boolean).join(', '); };
+  const name = (person: Record<string, unknown>) => [text(person.lastName), text(person.firstName)].filter(Boolean).join(', ');
+  const delivery = object(d.documentDelivery);
+  const files = delivery.mode === 'link' ? text(delivery.sharedFolderUrl) : '';
+  const datesubmitted = record.submittedAt || '';
+  if (record.kind === 'proposal') {
+    const makers = items(d.principalDecisionMakers);
+    return { datesubmitted, 'entity type': text(d.businessEntity), 'client address': address(d.clientAddress),
+      'decision maker': makers.map(name).filter(Boolean).join('; '), email: makers.map(person => text(person.email)).filter(Boolean).join('; '),
+      'project category': text(d.category), 'project typology': text(d.typology), 'project type': text(d.projectType),
+      services: text(d.services), scope: text(d.scope), 'project address': address(d.projectAddress),
+      'construction budget': text(d.constructionBudget), files };
+  }
+  if (record.kind === 'application') return { datesubmitted, name: name(d),
+    department: capitalizeIntakeText(text(d.department)), role: unbracketRole(text(d.role || d.structure || record.tertiary)),
+    'applicant address': address(d.applicantAddress), 'contact number': text(d.contactNumber), email: text(d.email), files };
+  return { datesubmitted, 'registered name': text(d.companyName), specialty: text(d.specialty || d.category || d.structure),
+    'business address': address(items(d.addresses)[0]), contact: text(items(d.contacts)[0]?.number),
+    email: text(items(d.emails)[0]?.email), files };
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

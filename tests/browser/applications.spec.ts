@@ -47,18 +47,14 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
       await expect(dialog.getByText('Managers', { exact: true })).toBeVisible();
       await expect(dialog.getByText('Architect', { exact: true })).toBeVisible();
     } else await expect(dialog.getByText('Builder', { exact: true })).toBeVisible();
-    for (const format of ['JSON', 'CSV']) {
-      await dialog.getByRole('button', { name: 'Download Data', exact: true }).click();
-      const pendingData = page.waitForEvent('download');
-      await dialog.getByRole('menuitem', { name: `Download as ${format}`, exact: true }).click();
-      const data = await pendingData;
-      expect(data.suggestedFilename()).toBe(`Application-export.${format.toLowerCase()}`);
-      expect(await readFile((await data.path())!, 'utf8')).toContain('Cruz');
-    }
-    await dialog.getByRole('button', { name: 'Download Data', exact: true }).click();
-    await page.keyboard.press('Escape');
+    const pendingData = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Download CSV', exact: true }).click();
+    const data = await pendingData;
+    expect(data.suggestedFilename()).toBe(`261220_${kind === 'application' ? 'StudioRegular' : 'Builder'}_Cruz.csv`);
+    const csvContent = await readFile((await data.path())!, 'utf8');
+    expect(csvContent).toContain(kind === 'partnership' ? 'Registered Example Studio' : 'Cruz');
     await expect(dialog.getByRole('menu')).toHaveCount(0);
-    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /JSON/ })).toHaveCount(0);
     await page.mouse.click(5, 5);
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
@@ -66,7 +62,10 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
     await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click();
     const download = await pending;
     expect(download.suggestedFilename()).toBe(`261220_${kind === 'application' ? 'StudioRegular' : 'Builder'}_Cruz.zip`);
-    expect((await readFile((await download.path())!)).includes(Buffer.from('123456789'))).toBe(true);
+    const zip = await readFile((await download.path())!);
+    expect(zip.includes(Buffer.from('123456789'))).toBe(true);
+    expect(zip.includes(Buffer.from(download.suggestedFilename().replace(/\.zip$/, '.csv')))).toBe(true);
+    expect(zip.includes(Buffer.from(csvContent))).toBe(true);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     records[0].id = 'legacy-upload';

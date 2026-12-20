@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  Loader2,
   Lock,
   Mail,
   ArrowRight,
@@ -29,6 +30,7 @@ export default function AdminLoginPage() {
   const { isDarkMode } = useTheme();
   const {
     loginWithCredentials,
+    refreshUser,
     isLoading,
     is2FASetupOpen,
     setIs2FASetupOpen,
@@ -41,6 +43,7 @@ export default function AdminLoginPage() {
   const isGatePass = process.env.NEXT_PUBLIC_GATE_PASS === 'true';
 
   // Blank initial inputs on first load
+  const [settingUp, setSettingUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
@@ -70,6 +73,8 @@ export default function AdminLoginPage() {
       ? 'border-bright-gray/20 bg-vintage-charcoal/50 text-white placeholder-bright-gray/40 focus:border-space-sparkle focus:ring-1 focus:ring-space-sparkle'
       : 'border-vintage-charcoal/20 bg-white text-vintage-charcoal placeholder-vintage-charcoal/40 focus:border-space-sparkle focus:ring-1 focus:ring-space-sparkle'
   }`;
+
+  if (settingUp) return <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-4"><Loader2 size={32} className="animate-spin text-space-sparkle" /><p className="text-caption">Setting things up...</p></div>;
 
   return (
     <>
@@ -194,7 +199,7 @@ export default function AdminLoginPage() {
       <TwoFactorChallengeModal
         isOpen={is2FAChallengeOpen}
         factorId={totpFactorId}
-        onSuccess={complete2FAChallenge}
+        onSuccess={() => { setSettingUp(true); void complete2FAChallenge(); }}
         onCancel={cancel2FAChallenge}
       />
 
@@ -207,9 +212,11 @@ export default function AdminLoginPage() {
         }}
         canSkip={isGatePass}
         onSkip={() => setIs2FASetupOpen(false)}
-        onComplete={() => {
+        onComplete={async () => {
+          setSettingUp(true);
           setIs2FASetupOpen(false);
-          router.push(destination);
+          await refreshUser();
+          router.replace(destination);
         }}
       />
     </>

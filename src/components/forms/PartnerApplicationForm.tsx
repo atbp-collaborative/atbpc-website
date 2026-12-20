@@ -1,5 +1,7 @@
 'use client';
 
+import { SubmissionSuccess } from './SubmissionSuccess';
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -64,6 +66,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   const [formData, setFormData] = useState<PartnerFormData>(PARTNER_FORM_INITIAL_DATA);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [showConditionsModal, setShowConditionsModal] = useState(false);
   const [conditionsAcknowledged, setConditionsAcknowledged] = useState(false);
   const [isModalCheckboxChecked, setIsModalCheckboxChecked] = useState(false);
@@ -137,6 +140,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
     try {
       await saveIntakeRecord('partnership', { ...formData, variant });
       resetForm();
+      setSubmitted(true);
       toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
     } catch (error) {
       console.error('Could not submit partner application', error);
@@ -187,6 +191,8 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   );
 
   const documentsButtonLabel = variant === 'supplier' ? 'Registrations' : 'Add Documents';
+
+  if (submitted) return <SubmissionSuccess title={successTitle} message={successMessage} />;
 
   return (
     <div
@@ -456,6 +462,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
         onClose={() => setShowRegistrationsModal(false)}
         title={variant === 'consultant' ? 'Documents & Licenses' : variant === 'builder' ? 'Documents' : 'Business Registrations'}
         fields={getPartnerDocumentFields(variant)}
+        minimumDocuments={variant === 'consultant' ? 3 : 1}
         requireAnyOf={variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : []}
         saveLabel={variant === 'supplier' ? 'Save Registrations' : 'Save Documents'}
         initialValue={{ delivery: formData.documentDelivery, files: {
