@@ -1,14 +1,60 @@
+import type { IntakeRecord } from './intake';
+
 export type IntakeFile = { field: string; name: string; blob: Blob };
 
+const DOCUMENT_FOLDERS: Record<string, string> = {
+  attachments: 'References', tctDocument: 'TCT-OCT-CCT', lotPlanDocument: 'Lot Plan', dorDocument: 'Deed of Restrictions',
+  resumeFile: 'Resume', ojtRequirementsFile: 'OJT Requirements', moaFile: 'Memorandum of Agreement',
+  contractFile: 'Contract', enrolmentFormFile: 'Enrolment Form', schoolIdFile: 'School ID',
+  clearanceFile: 'Clearance', diplomaFile: 'Diploma', prcIdFile: 'PRC', validIdFile: 'Valid ID', tinIdFile: 'TIN',
+  catalog: 'Catalog', document: 'Supporting Documents', secRegistration: 'SEC Registration',
+  birRegistration: 'BIR Registration', dtiRegistration: 'DTI Registration', philgepsRegistration: 'PhilGEPS Registration',
+  prcLicense: 'PRC', ptrLicense: 'PTR',
+};
+
+function safeComponent(value: string): string {
+  const safe = value.replace(/[\\/\x00-\x1f:*?"<>|]/g, '_').trim().replace(/[. ]+$/, '') || 'Unnamed';
+  return /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(safe) ? `_${safe}` : safe;
+}
+
+export function intakeZipNames(record: IntakeRecord): { filename: string; folder: string } {
+  const types: Record<string, string> = {
+    studioRegulars: 'StudioRegular', internship: 'Internship', apprenticeship: 'Apprenticeship',
+    builder: 'Builder', consultant: 'Consultant', supplier: 'Supplier',
+  };
+  const type = record.kind === 'proposal' ? 'Proposal'
+    : types[String(record.kind === 'application' ? record.details.formType || 'internship' : record.details.variant)]
+      || (record.kind === 'application' ? 'Application' : 'Partnership');
+  const makers = record.details.principalDecisionMakers;
+  const surname = record.kind === 'proposal' && Array.isArray(makers) ? makers[0]?.lastName : record.details.lastName;
+  const name = safeComponent(typeof surname === 'string' && surname.trim() ? surname : `Submission-${record.id.slice(0, 8)}`);
+  const parts = new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila', year: '2-digit', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(record.submittedAt));
+  const date = ['year', 'month', 'day'].map(type => parts.find(part => part.type === type)!.value).join('');
+  return { filename: `${date}_${type}_${name}.zip`, folder: `${date} ${type} ${name}` };
+}
+
 // ZIP store method: preserves original bytes without recompressing uploaded PDFs.
-export async function createIntakeZip(files: IntakeFile[]): Promise<Blob> {
+export async function createIntakeZip(record: IntakeRecord, files: IntakeFile[]): Promise<Blob> {
+  const { folder } = intakeZipNames(record);
+  const usedPaths = new Set<string>();
   const parts: BlobPart[] = [];
   const directory: BlobPart[] = [];
   let offset = 0;
   let directorySize = 0;
-  for (const [index, file] of files.entries()) {
-    const safe = (value: string) => value.replace(/[\\/\x00-\x1f:*?"<>|]/g, '_').replace(/^\.+$/, '_');
-    const name = new TextEncoder().encode(`${safe(file.field)}/${index + 1}-${safe(file.name)}`);
+  for (const file of files) {
+    const label = DOCUMENT_FOLDERS[file.field] || file.field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+    const prefix = `${folder}/${safeComponent(label)}/`;
+    const original = safeComponent(file.name);
+    const dot = original.lastIndexOf('.');
+    const stem = dot > 0 ? original.slice(0, dot) : original;
+    const extension = dot > 0 ? original.slice(dot) : '';
+    let path = `${prefix}${original}`;
+    let suffix = 2;
+    while (usedPaths.has(path.toLowerCase())) path = `${prefix}${stem} (${suffix++})${extension}`;
+    usedPaths.add(path.toLowerCase());
+    const name = new TextEncoder().encode(path);
     const bytes = new Uint8Array(await file.blob.arrayBuffer());
     let crc = 0xffffffff;
     for (const byte of bytes) {

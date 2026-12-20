@@ -1,10 +1,29 @@
 import { expect, test } from 'vitest';
-import { createIntakeZip } from '../../src/lib/admin/intake-zip';
+import { createIntakeZip, intakeZipNames } from '../../src/lib/admin/intake-zip';
 import { applicationCells, intakeCsv, proposalCells } from '../../src/lib/admin/intake-export';
 import type { IntakeRecord } from '../../src/lib/admin/intake';
 
+const zipRecord = {
+  id: 'submission-id', kind: 'application', submittedAt: '2026-12-19T18:00:00Z',
+  details: { formType: 'studioRegulars', lastName: 'DelaCruz' }, files: [],
+  title: 'DelaCruz, Ana', secondary: '', folderName: 'legacy-name',
+} satisfies IntakeRecord;
+
+function zipPaths(bytes: Buffer): string[] {
+  const paths: string[] = [];
+  let offset = 0;
+  while (bytes.readUInt32LE(offset) === 0x04034b50) {
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    paths.push(bytes.subarray(offset + 30, offset + 30 + nameSize).toString());
+    offset += 30 + nameSize + extraSize + size;
+  }
+  return paths;
+}
+
 test('ZIP retains bytes, unique safe paths, UTF-8 names and valid directory offsets', async () => {
-  const zip = await createIntakeZip([
+  const zip = await createIntakeZip(zipRecord, [
     { field: 'attachments', name: '../plan.pdf', blob: new Blob(['123456789']) },
     { field: 'attachments', name: '../plan.pdf', blob: new Blob(['other']) },
   ]);
@@ -17,13 +36,48 @@ test('ZIP retains bytes, unique safe paths, UTF-8 names and valid directory offs
   expect(bytes.readUInt32LE(central + 16)).toBe(0xcbf43926);
   expect(bytes.readUInt32LE(central + 42)).toBe(0);
   const nameSize = bytes.readUInt16LE(26);
-  expect(bytes.subarray(30, 30 + nameSize).toString()).toBe('attachments/1-.._plan.pdf');
+  expect(zipPaths(bytes)).toEqual([
+    '261220 StudioRegular DelaCruz/References/.._plan.pdf',
+    '261220 StudioRegular DelaCruz/References/.._plan (2).pdf',
+  ]);
   expect(bytes.subarray(30 + nameSize, 30 + nameSize + 9).toString()).toBe('123456789');
   const next = central + 46 + nameSize;
   const offset = bytes.readUInt32LE(next + 42);
   expect(bytes.readUInt32LE(offset)).toBe(0x04034b50);
   expect(bytes.readUInt16LE(offset + 6)).toBe(0x0800);
   expect(central + bytes.readUInt32LE(end + 12)).toBe(end);
+});
+
+test.each([
+  ['application', 'studioRegulars', 'StudioRegular'],
+  ['application', 'internship', 'Internship'],
+  ['application', 'apprenticeship', 'Apprenticeship'],
+  ['partnership', 'builder', 'Builder'],
+  ['partnership', 'consultant', 'Consultant'],
+  ['partnership', 'supplier', 'Supplier'],
+  ['proposal', '', 'Proposal'],
+] as const)('ZIP uses matching names for %s %s and the Philippine submission date', async (kind, program, type) => {
+  const record: IntakeRecord = { ...zipRecord, kind, details: {
+    formType: program, variant: program, lastName: 'DelaCruz',
+    principalDecisionMakers: [{ lastName: 'DelaCruz' }, { lastName: 'Reyes' }],
+  } };
+  expect(intakeZipNames(record)).toEqual({ filename: `261220_${type}_DelaCruz.zip`, folder: `261220 ${type} DelaCruz` });
+  const files = ['resumeFile', 'prcIdFile', 'ptrLicense', 'secRegistration', 'tctDocument', 'lotPlanDocument', 'dorDocument']
+    .map(field => ({ field, name: 'random.pdf', blob: new Blob(['pdf']) }));
+  const paths = zipPaths(Buffer.from(await (await createIntakeZip(record, files)).arrayBuffer()));
+  expect(paths).toEqual(['Resume', 'PRC', 'PTR', 'SEC Registration', 'TCT-OCT-CCT', 'Lot Plan', 'Deed of Restrictions']
+    .map(folder => `261220 ${type} DelaCruz/${folder}/random.pdf`));
+});
+
+test('ZIP preserves Unicode, resolves case-insensitive collisions and sanitizes path components', async () => {
+  const files = ['résumé.pdf', 'RÉSUMÉ.pdf', 'résumé (2).pdf', 'CON.pdf', '../../scan.pdf']
+    .map(name => ({ field: 'resumeFile', name, blob: new Blob(['pdf']) }));
+  const bytes = Buffer.from(await (await createIntakeZip({ ...zipRecord, details: { lastName: '../Cruz/' } }, files)).arrayBuffer());
+  expect(zipPaths(bytes).map(path => path.split('/').at(-1))).toEqual([
+    'résumé.pdf', 'RÉSUMÉ (2).pdf', 'résumé (2) (2).pdf', '_CON.pdf', '.._.._scan.pdf',
+  ]);
+  expect(zipPaths(bytes).every(path => path.split('/').length === 3)).toBe(true);
+  expect(intakeZipNames({ ...zipRecord, kind: 'proposal', details: {} }).filename).toBe('261220_Proposal_Submission-submissi.zip');
 });
 
 test('proposal columns use decision makers and locality; CSV includes nested fields and escapes input', () => {

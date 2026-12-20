@@ -14,7 +14,7 @@ import type { IntakeKind, IntakeRecord } from '@/lib/admin/intake';
 import { deleteIntakeRecord, readIntakeRecords, readIntakeFiles } from '@/lib/admin/intake-client';
 import { IntakeDetails } from './IntakeDetails';
 import { downloadBlob, applicationCells, intakeCsv, proposalCells } from '@/lib/admin/intake-export';
-import { createIntakeZip } from '@/lib/admin/intake-zip';
+import { createIntakeZip, intakeZipNames } from '@/lib/admin/intake-zip';
 
 const CONFIG: Record<IntakeKind, { title: string; columns: string[]; empty: string }> = {
   proposal: { title: 'Proposal Requests', columns: ['Requester', 'Date / Time Submitted', 'Business Type', 'Budget', 'Project Category', 'Project Type', 'Project Site'], empty: 'No proposal requests yet.' },
@@ -64,7 +64,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
     try {
       const files = await readIntakeFiles(kind, record);
       if (!files?.length || files.length !== record.files.length) throw new Error('Some uploaded documents are unavailable. Please try again.');
-      downloadBlob(await createIntakeZip(files), `${record.folderName}.zip`);
+      downloadBlob(await createIntakeZip(record, files), intakeZipNames(record).filename);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not download files. Please try again.');
     } finally { setDownloadingFiles(false); }
@@ -138,7 +138,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
       {loadError && <div role="alert" className="rounded-xl border border-red-500/30 p-4 text-caption"><p>{loadError}</p><button onClick={() => setReload(value => value + 1)} className="mt-2 underline cursor-pointer">Retry</button></div>}
       <div className={`rounded-xl border overflow-hidden ${surface}`}>
         <div className="overflow-x-auto"><table className="w-full text-left text-caption table-fixed xl:table-auto">
-          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{kind === 'partnership' && <th scope="col" className="hidden xl:table-cell px-3 py-3 font-semibold">Company</th>}{config.columns.map((column, index) => <th key={column} scope="col" className={`px-3 py-3 font-semibold ${columnVisibility[index]}`}>{column}</th>)}<th scope="col" className="w-24 px-3 py-3 font-semibold text-center">Action</th></tr></thead>
+          <thead className="bg-space-sparkle/10 text-space-sparkle"><tr>{kind === 'partnership' && <th scope="col" className="hidden xl:table-cell px-3 py-3 font-semibold">Company</th>}{config.columns.map((column, index) => <th key={column} scope="col" className={`px-3 py-3 font-semibold ${columnVisibility[index]}`}>{column}</th>)}<th scope="col" className="w-36 px-3 py-3 font-semibold text-center">Action</th></tr></thead>
           <tbody className="divide-y divide-current/10">{visible.map(record => <tr key={record.id} className="hover:bg-space-sparkle/5">
             {kind === 'partnership' && <td className="hidden xl:table-cell px-3 py-4 font-medium break-words">{String(record.details.companyName || record.title || '—')}</td>}
             <td className="px-3 py-4 font-medium break-words">{kind === 'proposal' ? proposalCells(record)[0] : applicationCells(record)[0]}</td>
@@ -146,6 +146,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
               : <>{[submittedAt(record.submittedAt), ...applicationCells(record).slice(1)].map((value, index) => <td key={index} className={`px-3 py-4 break-words ${columnVisibility[index + 1]}`}>{value}</td>)}</>}
             <td className="px-4 py-4"><div className="flex items-center justify-center gap-1 whitespace-nowrap">
               <button onClick={() => openRecord(record)} className="p-2 rounded hover:bg-space-sparkle/10" title="View" aria-label={`View ${record.title}`}><Eye size={17} /></button>
+              <button disabled={downloadingFiles || record.files.length === 0} onClick={() => void downloadFiles(record)} className="p-2 rounded hover:bg-space-sparkle/10 disabled:opacity-40" title={record.files.length ? 'Download ZIP' : 'No uploaded documents'} aria-label={`Download ZIP for ${record.title}`}><Download size={17} /></button>
               {user?.role === 'superadmin' && <button onClick={() => setToDelete(record)} className="p-2 rounded hover:bg-red-500/10 text-red-500" title="Delete" aria-label={`Delete ${record.title}`}><Trash2 size={17} /></button>}
             </div></td>
           </tr>)}</tbody>
@@ -161,7 +162,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         <div className="flex items-start justify-between gap-4 border-b border-current/10 pb-4 mb-5"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-caption opacity-60 mt-1">{submittedAt(selected.submittedAt)} · {selected.folderName}</p></div><button onClick={() => setSelected(null)} aria-label="Close details" className="p-2 rounded hover:bg-space-sparkle/10"><X size={20} /></button></div>
         <IntakeDetails key={selected.id} record={selected} />
         <div className="flex flex-wrap justify-end items-center gap-2 mt-6">
-          {selected.files.length > 0 && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing files...' : 'Download Files'}</button>}
+          {selected.files.length > 0 && <button disabled={downloadingFiles} onClick={() => void downloadFiles(selected)} className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption disabled:opacity-50"><Download size={16} />{downloadingFiles ? 'Preparing ZIP...' : 'Download ZIP'}</button>}
           <div ref={downloadControl} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDownloadChoice(false); }}>
             <button ref={downloadButton} onClick={() => setDownloadChoice(!downloadChoice)} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setDownloadChoice(true); } }} aria-haspopup="menu" aria-expanded={downloadChoice} aria-controls={downloadChoice ? 'intake-download-formats' : undefined} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} />Download Data</button>
             {downloadChoice && <div id="intake-download-formats" role="menu" aria-label="Download data format" className={`absolute right-0 bottom-full z-10 mb-2 w-48 rounded-lg border p-1 shadow-lg ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`} onKeyDown={event => {

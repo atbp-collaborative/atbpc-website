@@ -33,7 +33,11 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
     }
     await expect(page.getByRole('cell', { name: 'Quezon City, Metro Manila', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Action', exact: true })).toHaveCSS('text-align', 'center');
-    await expect(page.getByRole('button', { name: 'Download Original title', exact: true })).toHaveCount(0);
+    const rowZip = page.getByRole('button', { name: 'Download ZIP for Original title', exact: true });
+    await expect(rowZip).toBeEnabled();
+    const rowDownload = page.waitForEvent('download');
+    await rowZip.click();
+    expect((await rowDownload).suggestedFilename()).toBe(`261220_${kind === 'application' ? 'StudioRegular' : 'Builder'}_Cruz.zip`);
     if (kind === 'partnership') await expect(page.getByRole('cell', { name: 'Registered Example Studio', exact: true })).toBeVisible();
     else await expect(page.getByRole('cell', { name: 'Managers', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
@@ -59,16 +63,16 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
     const pending = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click();
     const download = await pending;
-    expect(download.suggestedFilename()).toBe('Application-export.zip');
+    expect(download.suggestedFilename()).toBe(`261220_${kind === 'application' ? 'StudioRegular' : 'Builder'}_Cruz.zip`);
     expect((await readFile((await download.path())!)).includes(Buffer.from('123456789'))).toBe(true);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     records[0].id = 'legacy-upload';
     await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Uploaded documents are unavailable' })).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -77,7 +81,8 @@ for (const [kind, route] of [['application', 'applications'], ['partnership', 'p
     records[0].details.documentDelivery = { mode: 'link', sharedFolderUrl: 'https://example.com/files' };
     await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
     await page.getByRole('button', { name: 'View Original title', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Download Files', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Download ZIP', exact: true })).toHaveCount(0);
+    await expect(rowZip).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   });

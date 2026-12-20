@@ -31,7 +31,6 @@ import {
   generateProjectSlug,
   normalizeCategoryId,
   normalizeTypologyId,
-  normalizeContractTypeId,
   sortProjectsCanonically,
 } from '@/lib/projects/project-helpers';
 import { getFallbackSitePages } from '@/services/supabase/cms.service';
@@ -39,6 +38,7 @@ import { optimizeImageBuffer, readImageOrientation } from '@/lib/images/server-i
 import { mapPersonRecord } from '@/services/supabase/people.service';
 import { FALLBACK_AVATAR_PORTRAIT } from '@/lib/constants/avatars';
 import { mapProjectRecord, PROJECT_SELECT_QUERY } from '@/services/supabase/projects.service';
+import { getProjectReferenceData, projectReferenceError } from '@/services/supabase/project-reference.service';
 import { cleanupUnreferencedMedia } from '@/lib/images/storage-cleanup';
 import { createClient as createSessionClient } from '@/lib/supabase/server';
 
@@ -549,10 +549,14 @@ export async function saveProjectAction(project: Project) {
     // 2. Generate or preserve a clean, human-readable slug (guaranteed never a UUID)
     const slug = generateProjectSlug(project.slug || project.title, project.year);
 
-    // 3. Normalize Foreign Keys to match Postgres constraints
-    const categoryId = normalizeCategoryId(project.categoryId || project.mainCategory);
-    const typologyId = normalizeTypologyId(project.typologyId || project.subcategory || project.category);
-    const contractTypeId = normalizeContractTypeId(project.contractTypeId);
+    // 3. Preserve database IDs; normalize legacy labels only when no ID was supplied.
+    const categoryId = project.categoryId ?? normalizeCategoryId(project.mainCategory);
+    const typologyId = project.typologyId ?? normalizeTypologyId(project.subcategory || project.category);
+    const contractTypeId = project.contractTypeId || null;
+    const referenceError = projectReferenceError(
+      await getProjectReferenceData(supabase), categoryId, typologyId, contractTypeId,
+    );
+    if (referenceError) return { success: false, error: referenceError };
 
     // 4. Preserve existing project_code on update to prevent unique constraint collisions
     let projectCode = project.projectCode;

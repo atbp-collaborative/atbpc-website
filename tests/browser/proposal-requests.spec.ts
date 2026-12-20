@@ -20,7 +20,11 @@ test('proposal columns follow breakpoints and modal exports data and uploaded fi
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await expect(page.getByRole('columnheader', { name: 'Project Site', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Download Example business', exact: true })).toHaveCount(0);
+  const rowZip = page.getByRole('button', { name: 'Download ZIP for Example business', exact: true });
+  await expect(rowZip).toBeEnabled();
+  const rowDownload = page.waitForEvent('download');
+  await rowZip.click();
+  expect((await rowDownload).suggestedFilename()).toBe('261220_Proposal_Cruz.zip');
   await expect(page.getByRole('columnheader', { name: 'Action', exact: true })).toHaveCSS('text-align', 'center');
   await page.getByRole('button', { name: 'View Example business', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -56,18 +60,19 @@ test('proposal columns follow breakpoints and modal exports data and uploaded fi
     await expect(menu).toHaveCount(0);
   }
   const pending = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click();
   const download = await pending;
-  expect(download.suggestedFilename()).toBe('Proposal-export.zip');
+  expect(download.suggestedFilename()).toBe('261220_Proposal_Cruz.zip');
   const zip = await readFile((await download.path())!);
   expect(zip.readUInt32LE(0)).toBe(0x04034b50);
   expect(zip.includes(Buffer.from('123456789'))).toBe(true);
+  expect(zip.includes(Buffer.from('261220 Proposal Cruz/TCT-OCT-CCT/title.pdf'))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   records[0].id = 'old-upload';
   await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
   await page.getByRole('button', { name: 'View Example business', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Download Files', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click();
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Uploaded documents are unavailable' })).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -76,5 +81,6 @@ test('proposal columns follow breakpoints and modal exports data and uploaded fi
   records[0].details.documentDelivery = { mode: 'link', sharedFolderUrl: 'https://drive.google.com/drive/folders/example' };
   await page.evaluate(() => window.dispatchEvent(new Event('intake-records-changed')));
   await page.getByRole('button', { name: 'View Example business', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Download Files', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Download ZIP', exact: true })).toHaveCount(0);
+  await expect(rowZip).toBeDisabled();
 });

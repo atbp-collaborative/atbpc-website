@@ -41,7 +41,9 @@ export const DivField: React.FC<DivFieldProps> = ({
           </a>
         );
       }
-      return part;
+      // Keep React-owned elements around each segment. Translation tools can
+      // replace bare text nodes, which otherwise breaks removal during reset.
+      return <span key={index}>{part}</span>;
     });
   };
 

@@ -8,10 +8,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Member, MemberCategory, Track } from '@/types';
 import {
-  getMembers as getMembersFromDataService,
-} from '@/services/dummy-data.service';
-import {
-  getMembers as getMembersStorage,
   getTracks,
   saveMember as saveMemberStorage,
   deleteMember as deleteMemberStorage,
@@ -47,16 +43,14 @@ export function useAdminPeople(initialMembers?: Member[]) {
   const refresh = useCallback(async () => {
     setIsLoading(true);
     try {
-      const dbPeople = await fetchAdminPeopleAction();
-      const data = dbPeople.length > 0 ? dbPeople : await getMembersFromDataService(true);
+      const data = await fetchAdminPeopleAction();
       const sortedData = [...data].sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
       initialOrderRef.current = sortedData.map((m) => m.id);
       setMembers(sortedData);
 
     } catch (err) {
-      console.warn('Failed to fetch people from Supabase, using the transient cache:', err);
-      const data = getMembersStorage();
-      setMembers(data);
+      console.error('Failed to fetch people from Supabase:', err);
+      toast.error('Unable to load people. Please try again.');
     } finally {
       setIsLoading(false);
     }

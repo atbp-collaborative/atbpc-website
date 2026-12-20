@@ -14,7 +14,12 @@
     "test:forms:browser:ui": "playwright test --ui",
     "test:forms:all": "npm run test:forms && npm run test:forms:browser",
     "seed:storage": "node --experimental-strip-types --env-file=.env.local scripts/seed-storage-media.ts",
-    "audit:orphaned-media": "node --experimental-strip-types --env-file=.env.local scripts/audit-orphaned-media.ts"
+    "seed:storage:preview": "node --experimental-strip-types --env-file=.env.local scripts/seed-storage-media.ts --dry-run",
+    "audit:orphaned-media": "node --experimental-strip-types --env-file=.env.local scripts/audit-orphaned-media.ts",
+    "supabase:reset": "node --env-file=.env.local scripts/supabase-fresh-start.mjs reset",
+    "supabase:seed:roles": "node --env-file=.env.local scripts/supabase-fresh-start.mjs seed",
+    "supabase:reset:storage": "node --env-file=.env.local scripts/reset-website-storage.mjs",
+    "test:reset": "node --test tests/scripts/*.test.mjs"
   },
   "dependencies": {
     "@aivangogh/ph-address": "^2026.2.1",

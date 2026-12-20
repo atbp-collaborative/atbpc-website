@@ -10,13 +10,10 @@
  * Configured via:
  * NEXT_PUBLIC_ALLOW_DUMMY_FALLBACK="true" | "false"
  *
- * Defaults to `true` if undefined, maintaining backwards compatibility.
+ * Defaults to `false`; demo data requires an explicit opt-in.
  * When set to `false`, empty Supabase tables return empty states ([]) rather than
  * substituting hardcoded dummy records.
  */
 export function isDummyFallbackAllowed(): boolean {
-  if (process.env.NEXT_PUBLIC_ALLOW_DUMMY_FALLBACK === 'false') {
-    return false;
-  }
-  return true;
+  return process.env.NEXT_PUBLIC_ALLOW_DUMMY_FALLBACK === 'true';
 }

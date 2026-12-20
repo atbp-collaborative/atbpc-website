@@ -8,6 +8,7 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { mapPersonRecord } from '@/services/supabase/people.service';
 import { createClient } from '@supabase/supabase-js';
 
 export interface SuperPanelAccount {
@@ -714,32 +715,18 @@ export async function fetchAllPeopleForFounderSelectionAction(): Promise<
     const supabase = getAdminClient();
     const { data, error } = await supabase
       .from('people')
-      .select('id, full_name, role, profile_photo_url')
-      .order('full_name', { ascending: true });
+      .select('id, first_name, middle_name, last_name, profile_photo_url, primary_role:roles(role_title)')
+      .order('last_name', { ascending: true });
 
     if (error || !data || data.length === 0) {
-      const { MEMBERS_DATA } = await import('@/lib/dummy-data/works/members');
-      return MEMBERS_DATA.map((m) => ({
-        id: m.id,
-        name: m.name,
-        role: m.role,
-        image: m.image,
-      }));
+      return [];
     }
 
-    return data.map((p) => ({
-      id: p.id,
-      name: p.full_name,
-      role: p.role || 'Studio Regular',
-      image: p.profile_photo_url,
-    }));
+    return data.map((p) => {
+      const member = mapPersonRecord(p);
+      return { id: member.id, name: member.name, role: member.role, image: member.image };
+    });
   } catch {
-    const { MEMBERS_DATA } = await import('@/lib/dummy-data/works/members');
-    return MEMBERS_DATA.map((m) => ({
-      id: m.id,
-      name: m.name,
-      role: m.role,
-      image: m.image,
-    }));
+    return [];
   }
 }
