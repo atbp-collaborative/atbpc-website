@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isHeroPage = pathname === '/';
   const isHeaderTransparent = isStudioLanding || isWorksLanding || isContactLanding;
 
-  const isWorksCategory = filterCategories.includes(currentCategoryFilter) || WORKS_CATEGORIES.some(c => c.id === currentCategoryFilter);
+  const isWorksCategory = currentCategoryFilter === 'All' || filterCategories.includes(currentCategoryFilter) || WORKS_CATEGORIES.some(c => c.id === currentCategoryFilter);
   const isSingleProjectPage = pathname.startsWith('/works/') && worksSlug && !isWorksCategory;
   const isContactInfoPage = pathname === ROUTES.contactInfo;
   const hideHeaderCtas = isSingleProjectPage || isContactInfoPage;

@@ -6,8 +6,6 @@ import { LayoutGrid, ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, ArrowUp
 import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getProjectById, getProjects } from '@/services/dummy-data.service';
-import { getMembers } from '@/services/dummy-data.service';
 import { Project, Member } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { ROUTES, projectRoute, memberRoute } from '@/lib/navigation/routes';
@@ -22,7 +20,6 @@ import { Accordion } from '@/components/primitives/Accordion';
 import { BreadcrumbButton } from '@/components/primitives/buttons/BreadcrumbButton';
 import { ImageWithFade } from '@/components/primitives/ImageWithFade';
 import { DEFAULT_SHIMMER_BLUR_DATA_URL } from '@/lib/images/image-placeholders';
-import { ProjectCarouselSkeleton } from '@/components/primitives/skeletons';
 import { isUnsplashUrl, unsplashLoader } from '@/lib/imageLoaders';
 import { ProjectVideoModal } from '@/components/blocks/ProjectVideoModal';
 import { ProjectCard } from '@/components/blocks/ProjectCard';
@@ -470,38 +467,15 @@ export default function WorksSlugClient({
   const router = useRouter();
   const { isDarkMode } = useTheme();
 
-  const [project, setProject] = useState<Project | null>(initialProject);
-  const [members, setMembers] = useState<Member[]>(initialMembers);
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [isLoading, setIsLoading] = useState(!initialProject && initialProjects.length === 0);
-
-  useEffect(() => {
-    const decodedSlug = decodeURIComponent(slug);
-    if (project && (project.id === decodedSlug || project.slug === decodedSlug)) {
-      return;
-    }
-    if (projects.length > 0 && !project) {
-      const match = projects.find((p) => p.id === decodedSlug || p.slug === decodedSlug);
-      if (match) {
-        setProject(match);
-        return;
-      }
-    }
-
-    Promise.all([getProjectById(decodedSlug), getMembers(), getProjects()]).then(([proj, mems, allProj]) => {
-      setProject(proj || null);
-      setMembers(mems);
-      setProjects(allProj);
-      setIsLoading(false);
-    });
-  }, [slug, project, projects]);
-
-
-
+  // Server-provided empty lists are valid; they must render the invitation
+  // rather than trigger repeated client fetches or a perpetual loading state.
+  const projects = initialProjects;
+  const members = initialMembers;
+  const project = initialProject;
   const projectFilter = decodeURIComponent(slug) || 'All';
   const setProjectFilter = (filter: string) => {
     if (filter === 'All') {
-      router.push(ROUTES.works);
+      router.push(`${ROUTES.works}/All`);
     } else {
       router.push(`${ROUTES.works}/${encodeURIComponent(filter)}`);
     }
@@ -522,8 +496,6 @@ export default function WorksSlugClient({
     resetKey: projectFilter,
   });
 
-  if (isLoading) return <ProjectCarouselSkeleton />;
-
   if (project) {
     return <ProjectDetail key={project.id} project={project} members={members} />;
   }
@@ -538,9 +510,13 @@ export default function WorksSlugClient({
     card.id === projectFilter || card.subcategories.some(sub => sub.id === projectFilter)
   );
 
-  const displayFilterCategories = activeMainCard 
+  const hasProjects = (category: string) => projects.some(project =>
+    project.category === category || project.mainCategory === category || project.subcategory === category);
+  const displayFilterCategories = (activeMainCard
     ? ['All', ...activeMainCard.subcategories.map(sub => sub.id)]
-    : ['All', ...filterCategories];
+    : ['All', ...filterCategories]).filter(category => category === 'All' || hasProjects(category));
+  const displayCategoryNavItems = categoryNavItems.filter(category => hasProjects(category.id));
+  const isAllFilter = projectFilter === 'All' || projectFilter === activeMainCard?.id;
 
   return (
     <div 
@@ -552,7 +528,7 @@ export default function WorksSlugClient({
           {/* Page Title & Subtext stacked on mobile/tablet, inline on desktop */}
           <div className="flex flex-col lg:flex-row lg:items-baseline gap-y-1 lg:gap-x-3.5 min-w-0 flex-1 text-left">
             <h2 className="font-sans text-h2 sm:text-h1 font-semibold tracking-tight lowercase shrink-0 leading-none">
-              {activeMainCard ? activeMainCard.title : projectFilter.toLowerCase()}
+              {activeMainCard ? activeMainCard.title : projectFilter === 'All' ? 'works' : projectFilter.toLowerCase()}
             </h2>
             {/* Desktop tagline */}
             <span className="hidden lg:inline text-caption lg:text-body font-light opacity-80 italic leading-none tracking-wide truncate">
@@ -568,12 +544,14 @@ export default function WorksSlugClient({
 
           {/* Right: Category Quick-Jump Navigation Tabs */}
           <div className="flex flex-nowrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 self-start md:self-auto overflow-x-auto no-scrollbar max-w-[50%] md:max-w-full">
-            {categoryNavItems.map((cat) => {
-              const isCatActive = activeMainCard?.id === cat.id;
+            {displayCategoryNavItems.map((cat) => {
+              const isCatActive = cat.id === 'All' ? projectFilter === 'All' : activeMainCard?.id === cat.id;
               return (
                 <motion.button
                   layout
                   key={cat.id}
+                  aria-label={cat.id === 'All' ? 'View all works' : `View ${cat.title} works`}
+                  aria-pressed={isCatActive}
                   onClick={() => setProjectFilter(cat.id)}
                   className={`group relative h-8 sm:h-9 min-w-[34px] sm:min-w-[36px] rounded-full overflow-hidden transition-all duration-300 px-2.5 sm:px-3 flex items-center justify-center shrink-0 cursor-pointer ${
                     isCatActive
@@ -613,6 +591,8 @@ export default function WorksSlugClient({
                   <motion.button
                     layout
                     key={category}
+                    aria-label={`Filter: ${category}`}
+                    aria-pressed={Boolean(isSelected)}
                     onClick={() => {
                       if (category === 'All') {
                         if (activeMainCard && projectFilter === activeMainCard.id) {
@@ -692,6 +672,16 @@ export default function WorksSlugClient({
 
           <div className="relative w-full flex-1 min-h-0 flex flex-col items-center group/carousel">
             {filteredProjects.length === 0 ? (
+              isAllFilter ? <div className="w-full flex-1 overflow-y-auto flex items-center justify-center py-6 sm:py-10">
+                <div className="w-full max-w-3xl rounded-2xl border border-space-sparkle/20 bg-space-sparkle/5 px-5 py-8 sm:p-12 text-center">
+                  <h3 className="font-major text-h2 sm:text-h1 font-semibold tracking-tight">Your project could be the first story we tell here.</h3>
+                  <p className="max-w-xl mx-auto mt-4 text-caption sm:text-body font-light opacity-80 leading-relaxed">Every great space begins with an idea. Share yours with us, and let’s turn a blank canvas into a place that’s unmistakably you.</p>
+                  <div className="mt-7 flex flex-col sm:flex-row items-stretch justify-center gap-3">
+                    <Button type="filled" label="Schedule a Discovery Session" href={ROUTES.discoverySession} className="rounded-xl! whitespace-normal! text-center px-5 py-3" />
+                    <Button type="filled" label="Request a Proposal" href={ROUTES.requestForProposal} className="rounded-xl! whitespace-normal! text-center px-5 py-3" />
+                  </div>
+                </div>
+              </div> :
               <div className="w-full text-center py-12 opacity-60 text-caption sm:text-body font-light">
                 No projects found in this category.
               </div>
