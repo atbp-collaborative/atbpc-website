@@ -54,7 +54,7 @@ export const CareerEmailTemplate: React.FC<any> = (data) => {
             </Text>
 
             <Text style={text}>
-              All of the applicant's submitted information, including their attached files and links, has been automatically processed and appended to your Microsoft Excel database.
+              Review the applicant’s submitted information, files, and links below.
             </Text>
             
             <Section style={btnContainer}>

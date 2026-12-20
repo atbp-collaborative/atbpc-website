@@ -20,10 +20,12 @@ import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { TwoFactorSetupModal } from '@/components/admin/TwoFactorSetupModal';
 import { TwoFactorChallengeModal } from '@/components/admin/TwoFactorChallengeModal';
 import { toast } from 'sonner';
+import { adminLoginDestination } from '@/lib/admin/login-destination';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const destination = adminLoginDestination(searchParams.get('next'));
   const { isDarkMode } = useTheme();
   const {
     loginWithCredentials,
@@ -34,7 +36,7 @@ export default function AdminLoginPage() {
     totpFactorId,
     complete2FAChallenge,
     cancel2FAChallenge,
-  } = useAdminAuth();
+  } = useAdminAuth(destination);
 
   const isGatePass = process.env.NEXT_PUBLIC_GATE_PASS === 'true';
 
@@ -60,7 +62,7 @@ export default function AdminLoginPage() {
   };
 
   const handleBypass = () => {
-    router.push('/admin/dashboard');
+    router.push(destination);
   };
 
   const inputClass = `w-full text-caption px-3.5 py-2.5 rounded-lg border outline-none transition-all ${
@@ -203,7 +205,7 @@ export default function AdminLoginPage() {
         onSkip={() => setIs2FASetupOpen(false)}
         onComplete={() => {
           setIs2FASetupOpen(false);
-          router.push('/admin/dashboard');
+          router.push(destination);
         }}
       />
     </>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CloudUpload, Download, Eye, FileText, Search, Trash2, X } from 'lucide-react';
+import { Download, Eye, FileText, Search, Trash2, X } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
@@ -88,7 +88,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
         </table></div>
         {visible.length === 0 && <div className="py-16 px-4 text-center opacity-60"><FileText size={30} className="mx-auto mb-3" /><p>{query ? 'No records match your search.' : config.empty}</p></div>}
       </div>
-      <p className="text-micro opacity-60">Prototype: records and file names live in this browser’s localStorage. Download exports JSON only; file bytes and OneDrive sync are not available yet.</p>
+      <p className="text-micro opacity-60">Prototype: records and file names live in this browser’s localStorage. Download exports JSON only; uploaded file contents are not stored.</p>
     </div>
 
     {selected && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
@@ -96,7 +96,7 @@ export function IntakePage({ kind }: { kind: IntakeKind }) {
       <section role="dialog" aria-modal="true" aria-label={`${config.title} details`} className={`relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border p-5 sm:p-7 ${isDarkMode ? 'bg-vintage-charcoal border-white/20' : 'bg-white border-black/10'}`}>
         <div className="flex items-start justify-between gap-4 border-b border-current/10 pb-4 mb-5"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-caption opacity-60 mt-1">{submittedAt(selected.submittedAt)} · {selected.folderName}</p></div><button onClick={() => setSelected(null)} aria-label="Close details" className="p-2 rounded hover:bg-space-sparkle/10"><X size={20} /></button></div>
         <IntakeDetails key={selected.id} record={selected} />
-        <div className="flex flex-wrap justify-end gap-2 mt-6"><button disabled title="Available after OneDrive integration" className="flex items-center gap-2 rounded-lg border border-current/20 px-4 py-2 text-caption opacity-50 cursor-not-allowed"><CloudUpload size={16} /> Sync to OneDrive</button><button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} /> Download JSON</button></div>
+        <div className="flex flex-wrap justify-end gap-2 mt-6"><button onClick={() => downloadRecord(selected)} className="flex items-center gap-2 rounded-lg bg-space-sparkle text-white px-4 py-2 text-caption"><Download size={16} /> Download JSON</button></div>
       </section>
     </div>}
     <ConfirmModal isOpen={Boolean(toDelete)} title="Delete local record?" description={`Remove ${toDelete?.title || 'this record'} from this browser's localStorage?`} confirmLabel="Delete" onCancel={() => setToDelete(null)} onConfirm={() => { if (toDelete) deleteIntakeRecord(toDelete.id); setToDelete(null); }} />

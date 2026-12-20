@@ -10,15 +10,11 @@ import Link from 'next/link';
 import {
   Users,
   FolderKanban,
-  FileText,
   Plus,
   ArrowRight,
   Eye,
   EyeOff,
-  Building,
   CheckCircle2,
-  Clock,
-  ExternalLink,
   ShieldCheck,
   CalendarDays,
 } from 'lucide-react';
@@ -27,30 +23,27 @@ import { Button } from '@/components/primitives/buttons/Button';
 import { useAdminPeople } from '@/hooks/admin/useAdminPeople';
 import { useAdminProjects } from '@/hooks/admin/useAdminProjects';
 import { useAdminRoles } from '@/hooks/admin/useAdminRoles';
-import { useAdminGeneralInfo, AdminGeneralInfoInitialData } from '@/hooks/admin/useAdminGeneralInfo';
 import { useTheme } from '@/context/ThemeContext';
 import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { Member, Project, Role } from '@/types';
+import { DashboardSummaries } from '@/components/admin/DashboardSummaries';
 
 interface AdminDashboardClientProps {
   initialMembers?: Member[];
   initialProjects?: Project[];
   initialRoles?: Role[];
-  initialGeneralInfo?: AdminGeneralInfoInitialData;
 }
 
 export function AdminDashboardClient({
   initialMembers,
   initialProjects,
   initialRoles,
-  initialGeneralInfo,
 }: AdminDashboardClientProps) {
   const { isDarkMode } = useTheme();
-  const { user } = useAdminAuth();
+  const { user, isLoading: isAuthLoading } = useAdminAuth();
   const { members } = useAdminPeople(initialMembers);
   const { projects } = useAdminProjects(initialProjects);
   const { roles } = useAdminRoles(initialRoles ? { roles: initialRoles } : undefined);
-  const { contactInfo, privacyPolicy, legalNotices } = useAdminGeneralInfo(initialGeneralInfo);
 
   // Metrics
   const totalMembers = members.length;
@@ -61,8 +54,8 @@ export function AdminDashboardClient({
   const publishedProjects = projects.filter((p) => !p.isDraft).length;
   const draftProjects = projects.filter((p) => p.isDraft).length;
 
-  const completedProjects = projects.filter((p) => p.status === 'completed').length;
-  const ongoingProjects = projects.filter((p) => p.status === 'ongoing').length;
+  const publishedRoles = roles.filter(role => !role.isDraft).length;
+  const draftRoles = roles.filter(role => role.isDraft).length;
 
   const cardClass = `p-5 sm:p-6 rounded-xl border transition-all ${
     isDarkMode
@@ -103,11 +96,6 @@ export function AdminDashboardClient({
             {user?.role !== 'editor' && <Link href="/admin/calendar">
               <Button type="filled" className="!py-2 !px-4 text-mini">
                 <CalendarDays size={14} className="mr-1 inline" /> Calendar
-              </Button>
-            </Link>}
-            {user?.role === 'superadmin' && <Link href="/admin/microsoft">
-              <Button type="filled" className="!py-2 !px-4 text-mini">
-                Microsoft 365 test
               </Button>
             </Link>}
             <Link href="/admin/people">
@@ -199,11 +187,11 @@ export function AdminDashboardClient({
             </div>
 
             <div className="pt-4 border-t border-black/5 dark:border-white/10 flex flex-col sm:flex-row min-[1340px]:flex-row gap-2 justify-between text-mini">
-              <div className="flex items-center gap-1.5 text-space-sparkle">
-                <span>{roles.filter((r) => r.track === 'professionals').length} Pro Tracks</span>
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <Eye size={13} /><span>{publishedRoles} Published</span>
               </div>
-              <div className="flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
-                <span>{roles.filter((r) => r.track === 'internship').length} Internships</span>
+              <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <EyeOff size={13} /><span>{draftRoles} Drafts</span>
               </div>
             </div>
           </div>
@@ -235,16 +223,18 @@ export function AdminDashboardClient({
 
             <div className="pt-4 border-t border-black/5 dark:border-white/10 flex flex-col sm:flex-row min-[1340px]:flex-row gap-2 justify-between text-mini">
               <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 size={13} />
-                <span>{completedProjects} Built</span>
+                <Eye size={13} />
+                <span>{publishedProjects} Published</span>
               </div>
-              <div className="flex items-center gap-1.5 text-space-sparkle">
-                <Clock size={13} />
-                <span>{ongoingProjects} Ongoing</span>
+              <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <EyeOff size={13} />
+                <span>{draftProjects} Drafts</span>
               </div>
             </div>
           </div>
         </div>
+
+        {!isAuthLoading && (user?.role === 'admin' || user?.role === 'superadmin') && <DashboardSummaries cardClass={cardClass} />}
 
         {/* Recent Projects Table & Shortcuts Split Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -349,41 +339,6 @@ export function AdminDashboardClient({
                     {draftProjects + draftMembers} Pending
                   </span>
                 </div>
-              </div>
-            </div>
-
-            <div className={cardClass}>
-              <h3 className="font-major text-h2 font-semibold lowercase mb-3 pb-2 border-b border-black/5 dark:border-white/10">
-                public preview
-              </h3>
-              <p className="text-mini opacity-70 mb-4 leading-relaxed">
-                Preview your active studio changes live on the public presentation pages.
-              </p>
-              <div className="space-y-2">
-                <Link
-                  href="/"
-                  target="_blank"
-                  className="w-full flex items-center justify-between p-2.5 rounded-lg border border-black/5 dark:border-white/10 hover:border-space-sparkle transition-colors text-caption group"
-                >
-                  <span>Homepage & Carousel</span>
-                  <ExternalLink size={13} className="opacity-60 group-hover:opacity-100" />
-                </Link>
-                <Link
-                  href="/works"
-                  target="_blank"
-                  className="w-full flex items-center justify-between p-2.5 rounded-lg border border-black/5 dark:border-white/10 hover:border-space-sparkle transition-colors text-caption group"
-                >
-                  <span>Works Gallery</span>
-                  <ExternalLink size={13} className="opacity-60 group-hover:opacity-100" />
-                </Link>
-                <Link
-                  href="/studio/our-people"
-                  target="_blank"
-                  className="w-full flex items-center justify-between p-2.5 rounded-lg border border-black/5 dark:border-white/10 hover:border-space-sparkle transition-colors text-caption group"
-                >
-                  <span>Team Bios</span>
-                  <ExternalLink size={13} className="opacity-60 group-hover:opacity-100" />
-                </Link>
               </div>
             </div>
           </div>

@@ -16,9 +16,12 @@ import {
 } from '@/services/mock/adminMockStorage';
 import { toast } from 'sonner';
 
+import { adminLoginDestination } from '@/lib/admin/login-destination';
+
 const SIMULATED_ROLE_KEY = 'atbpc_simulated_role_v1';
 
-export function useAdminAuth() {
+export function useAdminAuth(returnTo?: string | null) {
+  const destination = adminLoginDestination(returnTo);
   const router = useRouter();
   const isGatePassActive = process.env.NEXT_PUBLIC_GATE_PASS === 'true';
 
@@ -183,7 +186,7 @@ export function useAdminAuth() {
         setUser(mockUser);
         setIsLoading(false);
         toast.success('Signed in via Gate Pass.');
-        router.push('/admin/dashboard');
+        router.push(destination);
         return true;
       }
 
@@ -222,10 +225,10 @@ export function useAdminAuth() {
 
       toast.success('Successfully authenticated.');
       await loadAuthState();
-      router.push('/admin/dashboard');
+      router.push(destination);
       return true;
     },
-    [isGatePassActive, router, loadAuthState]
+    [isGatePassActive, router, loadAuthState, destination]
   );
 
   // Complete 2FA Challenge Handler
@@ -234,8 +237,8 @@ export function useAdminAuth() {
     setTotpFactorId('');
     toast.success('Successfully authenticated.');
     await loadAuthState();
-    router.push('/admin/dashboard');
-  }, [loadAuthState, router]);
+    router.push(destination);
+  }, [loadAuthState, router, destination]);
 
   // Cancel 2FA Challenge Handler (Signs out of incomplete AAL1 session)
   const cancel2FAChallenge = useCallback(async () => {

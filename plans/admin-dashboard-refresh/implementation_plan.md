@@ -1,6 +1,6 @@
 # Admin dashboard, sidebar, and calendar implementation plan
 
-Status: planned; application code has not been changed.
+Status: implemented. Verification results are recorded below.
 
 ## Findings
 
@@ -42,6 +42,7 @@ Final order:
 
 - Remove the Info Management and Requests Management accordion definitions.
 - Remove all navigation entry subtitles and the subtitle rendering markup.
+- Expanded sub-items have no vertical connector lines or left borders.
 - Keep active-route highlighting, automatic expansion for active content routes, mobile drawer closing, and existing role visibility rules.
 - Place Dashboard outside the scroll container. Give only the middle navigation `min-h-0`, flexible height, and vertical overflow. Keep the brand, Dashboard, and profile sections non-shrinking.
 - Apply the same structure to desktop and mobile, using viewport-constrained height so browser chrome and short screens do not hide the profile.
@@ -83,3 +84,13 @@ Final order:
 3. Fix calendar navigation/auth handling and local preview behavior.
 4. Add dashboard summaries and footer changes; update skeletons.
 5. Run focused checks and report results and any environment-dependent verification limits.
+
+## Verification results
+
+- `npm run typecheck`: passed after regenerating route types for the removed Microsoft routes.
+- `npm run test:forms`: all 70 tests passed, including calendar summary, authorization, preview isolation, and login destination regressions.
+- Three browser regression tests passed in installed Edge against the local development server: short-screen sidebar pinning and border-free sub-items; browser-local request count updates and theme switching; calendar route/preview blocking/API isolation; mobile drawer pinning and editor denial.
+- Browser screenshot reviewed at `test-results/admin-dashboard-desktop.png`.
+- Browser checks required running Edge and the local server outside the filesystem sandbox because sandboxed Edge exited during launch.
+- Live admin/2FA interaction and production RLS were not exercised against a real authenticated account; authorization outcomes were checked with mocked sessions and an unauthenticated API request returned 401.
+- `npm run build`: passed. Supabase DNS lookups were unavailable in the sandbox during prerendering; the existing empty/fallback handling allowed the build to complete. No live-data verification is implied by this build.

@@ -10,7 +10,7 @@ export async function GET() {
     const blocks: Record<string, unknown>[] = [];
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await supabase.from('scheduler_requests')
-        .select('meeting_type,booking_mode,booking_date,end_date,start_time')
+        .select('meeting_type,booking_mode,booking_date,end_date,start_time,duration_minutes')
         .in('status', ['pending', 'approved']).order('booking_date').order('id').range(offset, offset + 499);
       if (error) throw error;
       requests.push(...(data ?? []));

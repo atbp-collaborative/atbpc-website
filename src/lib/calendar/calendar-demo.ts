@@ -10,6 +10,7 @@ export interface DemoRequest {
   date: string;
   time: string;
   duration?: number;
+  source?: 'public' | 'admin';
   kind?: 'timed' | 'all-day' | 'quick-all-day';
   endDate?: string;
   status: DemoRequestStatus;
@@ -37,7 +38,7 @@ export interface CalendarDemoState {
 }
 
 export const DEMO_EVENT_TYPES: Record<DemoMeetingType, { label: string; duration: number; location: string }> = {
-  online: { label: 'Online discovery', duration: 30, location: 'Microsoft Teams · planned' },
+  online: { label: 'Online discovery', duration: 30, location: 'Online · details arranged after approval' },
   'meet-up': { label: 'Meet-up consultation', duration: 60, location: 'In person · duration to confirm' },
 };
 
@@ -146,26 +147,37 @@ function legacyOverlap(date: string, time: string, duration: number, otherDate: 
 
 function conflictsWithTimedHold(date: string, time: string, duration: number, heldDate: string, heldTime: string, heldDuration: number): boolean {
   if (legacyOverlap(date, time, duration, heldDate, heldTime, heldDuration)) return true;
-  const occupiedStarts = FIXED_SLOTS.filter((slot) => legacyOverlap(heldDate, slot, 1, heldDate, heldTime, heldDuration));
-  return occupiedStarts.some((slot) => slotsConflict(date, time, heldDate, slot));
+  // A shared public slot can last up to an hour. Map both intervals to
+  // those slots before applying the existing neighboring/overnight policy.
+  const starts = FIXED_SLOTS.filter(slot => legacyOverlap(date, slot, 60, date, time, duration));
+  const heldStarts = FIXED_SLOTS.filter(slot => legacyOverlap(heldDate, slot, 60, heldDate, heldTime, heldDuration));
+  return starts.some(start => heldStarts.some(held => slotsConflict(date, start, heldDate, held)));
 }
 
-export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType): boolean {
-  const duration = DEMO_EVENT_TYPES[meetingType].duration;
+export function isSessionConflict(state: CalendarDemoState, date: string, time: string, duration: number): boolean {
   if (state.blocks.some((block) => conflictsWithTimedHold(date, time, duration, block.date, block.time, block.duration))) return true;
   return state.requests.some((request) => {
     if (request.status === 'rejected' || request.status === 'cancelled') return false;
     if (request.kind === 'quick-all-day') {
-      return FIXED_SLOTS.some((slot) => slotsConflict(date, time, request.date, slot));
+      return conflictsWithTimedHold(date, time, duration, request.date, '00:00', 1440);
     }
     if (request.kind === 'all-day' && request.endDate) {
       const booked = meetUpDatesInRange(request.date, request.endDate);
       const trailing = followingWorkingDays(request.endDate);
-      if (booked.some((day) => FIXED_SLOTS.some((slot) => slotsConflict(date, time, day, slot)))) return true;
+      if (booked.some(day => conflictsWithTimedHold(date, time, duration, day, '00:00', 1440))) return true;
       return trailing.includes(date);
     }
     return conflictsWithTimedHold(date, time, duration, request.date, request.time, request.duration ?? DEMO_EVENT_TYPES[request.meetingType].duration);
   });
+}
+
+export function isDemoSlotTaken(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType): boolean {
+  return isSessionConflict(state, date, time, DEMO_EVENT_TYPES[meetingType].duration);
+}
+
+export function sessionsOnDate(state: CalendarDemoState, date: string): DemoRequest[] {
+  return state.requests.filter(request => request.date <= date && (request.endDate ?? request.date) >= date)
+    .sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
 export function isPublicSlotUnavailable(state: CalendarDemoState, date: string, time: string, meetingType: DemoMeetingType, today = todayInManila()): boolean {
@@ -177,11 +189,11 @@ export function isPublicSlotUnavailable(state: CalendarDemoState, date: string, 
 export function isAllDayMeetUpAvailable(state: CalendarDemoState, start: string, end: string, today = todayInManila()): boolean {
   if (!isMultipleDaysDateAllowed(start, today) || !isMultipleDaysDateAllowed(end, today) || end < start) return false;
   const days = meetUpDatesInRange(start, end);
-  if (!days.length || days.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')))) return false;
+  if (!days.length || days.some(date => isSessionConflict(state, date, '00:00', 1440))) return false;
   const trailing = followingWorkingDays(end);
-  return !trailing.some((date) => FIXED_SLOTS.some((time) => isDemoSlotTaken(state, date, time, 'meet-up')));
+  return !trailing.some(date => isSessionConflict(state, date, '00:00', 1440));
 }
 
 export function isQuickAllDayAvailable(state: CalendarDemoState, date: string, today = todayInManila()): boolean {
-  return FIXED_SLOTS.every((time) => !isPublicSlotUnavailable(state, date, time, 'meet-up', today));
+  return isPublicDateAllowed(date, 'meet-up', today) && !isSessionConflict(state, date, '00:00', 1440);
 }

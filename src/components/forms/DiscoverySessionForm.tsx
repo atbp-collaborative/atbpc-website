@@ -3,14 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useTheme } from '@/context/ThemeContext';
-import { FormFieldRenderer } from '@/components/forms/form-fields';
-import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { 
   DiscoverySessionFormData, 
   INITIAL_DISCOVERY_DATA, 
-  isClientDetailsValid,
-  isProjectDetailsValid,
-  isVenueDetailsValid,
   isDiscoveryFormComplete,
 } from '@/lib/forms/discovery.schema';
 import { InfoModal } from '@/components/modals/InfoModal';
@@ -21,6 +16,7 @@ import { ClientDetailsModal } from './DiscoverySession/ClientDetailsModal';
 import { ProjectDetailsModal } from './DiscoverySession/ProjectDetailsModal';
 import { MeetupVenueModal } from './DiscoverySession/MeetupVenueModal';
 import { CalendarPreview } from './DiscoverySession/CalendarPreview';
+import { DiscoveryIntakePanel } from './DiscoverySession/DiscoveryIntakePanel';
 
 function selectionAvailable(state: CalendarDemoState, data: DiscoverySessionFormData): boolean {
   if (!data.date || !data.meetingType) return false;
@@ -180,10 +176,6 @@ export const DiscoverySessionForm: React.FC = () => {
     }
   }
 
-  // Real-time section validation & dirty change tracking
-  const clientValid = isClientDetailsValid(formData);
-  const projectValid = isProjectDetailsValid(formData);
-  const venueValid = isVenueDetailsValid(formData);
   return (
     <div className="w-full flex-1 min-h-0 max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none">
       {/* Title Header */}
@@ -207,86 +199,9 @@ export const DiscoverySessionForm: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             className="w-full flex-1 flex flex-col lg:flex-row gap-6 lg:gap-8 min-h-0 overflow-y-auto lg:overflow-hidden px-4 sm:px-8 pb-2"
           >
-            {/* LEFT COLUMN - Form & Modals */}
             <div className="w-full lg:w-1/3 flex flex-col gap-5 justify-start lg:h-full lg:overflow-y-auto pr-2">
-              
-              <div className="space-y-4">
-                <FormFieldRenderer
-                  config={{
-                    type: 'select',
-                    name: 'meetingType',
-                    label: 'Meeting Type',
-                    placeholder: '[ Select Meeting Type ]',
-                    options: [
-                      { value: 'meet-up', label: 'Meet-up' },
-                      { value: 'online', label: 'Online' }
-                    ],
-                    required: true
-                  }}
-                  value={formData.meetingType}
-                  onChange={handleChange}
-                  isDarkMode={isDarkMode}
-                  theme="neutral"
-                />
-
-                {formData.meetingType === 'meet-up' && (
-                  <div className="grid grid-cols-2 gap-2" role="group" aria-label="Meet-up duration">
-                    <button type="button" aria-pressed={formData.bookingMode === 'timed'} onClick={() => handleChange('bookingMode', 'timed')} className={`rounded-lg border px-3 py-2 text-caption font-semibold ${formData.bookingMode === 'timed' ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-space-sparkle/30'}`}>Quick Meet-up</button>
-                    <button type="button" aria-pressed={formData.bookingMode === 'all-day'} onClick={() => handleChange('bookingMode', 'all-day')} className={`rounded-lg border px-3 py-2 text-caption font-semibold ${formData.bookingMode === 'all-day' ? 'border-space-sparkle bg-space-sparkle text-white' : 'border-space-sparkle/30'}`}>Multiple Days</button>
-                  </div>
-                )}
-
-                {formData.meetingType === 'online' && (
-                  <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px] animate-in fade-in slide-in-from-top-2 duration-300">
-                    <span className="font-bold mb-1">Reminders:</span>
-                    <ul className="list-disc pl-4 space-y-0.5">
-                      <li>Online discovery sessions use Microsoft Teams as the platform for video communications. We will send an invitation link via your specified email.</li>
-                      <li>30 minutes maximum only; charges apply once exceeded.</li>
-                    </ul>
-                  </div>
-                )}
-                {formData.meetingType === 'meet-up' && (
-                  <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px] animate-in fade-in slide-in-from-top-2 duration-300">
-                    <span className="font-bold mb-1">Reminders:</span>
-                    <ul className="list-disc pl-4 space-y-0.5">
-                      <li>Charges apply. Different rates apply within and outside Metro Manila.</li>
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3 pt-2">
-                <MultiEntryButton 
-                  fieldLabel="Client Details"
-                  label={formData.firstName || formData.email ? "Edit Client Details" : "Add Client Details"} 
-                  count={clientValid ? 1 : 0} 
-                  showCheck={clientValid}
-                  onClick={() => setIsClientModalOpen(true)} 
-                  isDarkMode={isDarkMode} 
-                />
-
-                <MultiEntryButton 
-                  fieldLabel="Project Details"
-                  label={formData.projectCategory ? "Edit Project Details" : "Add Project Details"} 
-                  count={projectValid ? 1 : 0} 
-                  showCheck={projectValid}
-                  onClick={() => setIsProjectModalOpen(true)} 
-                  isDarkMode={isDarkMode} 
-                />
-
-                {formData.meetingType === 'meet-up' && (
-                  <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                    <MultiEntryButton 
-                      fieldLabel="Venue Details"
-                      label={formData.venue || (typeof formData.location === 'string' && formData.location) ? "Edit Venue Details" : "Add Venue Details"} 
-                      count={venueValid ? 1 : 0} 
-                      showCheck={venueValid}
-                      onClick={() => setIsVenueModalOpen(true)} 
-                      isDarkMode={isDarkMode} 
-                    />
-                  </motion.div>
-                )}
-              </div>
+              <DiscoveryIntakePanel formData={formData} isDarkMode={isDarkMode} handleChange={handleChange}
+                onClientDetails={() => setIsClientModalOpen(true)} onProjectDetails={() => setIsProjectModalOpen(true)} onVenueDetails={() => setIsVenueModalOpen(true)} />
             </div>
 
             {/* Native booking calendar backed by Supabase. */}

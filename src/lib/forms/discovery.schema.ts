@@ -98,7 +98,7 @@ function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingTy
   return data.endTime === timeFromMinutes(minutesFromTime(data.startTime) + DEMO_EVENT_TYPES[data.meetingType].duration);
 }
 
-export const discoverySchema = z.object({
+export const discoveryIntakeSchema = z.object({
   firstName: z.string().trim().min(1, "Given Name is required"),
   middleName: z.string().optional(),
   lastName: z.string().trim().min(1, "Last Name is required"),
@@ -126,9 +126,6 @@ export const discoverySchema = z.object({
   if (!isAddressValid(data.address as PhAddress)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Project address is required', path: ['address'] });
   }
-  if (!isValidBookingSelection(data)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select an available schedule', path: ['date'] });
-  }
   if (data.meetingType === '') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Meeting Type is required", path: ['meetingType'] });
   } else if (data.meetingType === 'meet-up') {
@@ -140,6 +137,13 @@ export const discoverySchema = z.object({
     if (!isValidLocationUrl(loc)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'A valid location URL is required for meet-up', path: ['location'] });
     }
+  }
+});
+
+// Public and admin flows share intake validation; only scheduling policy differs.
+export const discoverySchema = discoveryIntakeSchema.superRefine((data, ctx) => {
+  if (!isValidBookingSelection(data)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select an available schedule', path: ['date'] });
   }
 });
 

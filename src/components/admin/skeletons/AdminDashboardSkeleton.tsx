@@ -54,6 +54,13 @@ export function AdminDashboardSkeleton() {
           ))}
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {[1, 2].map(index => <div key={index} className="rounded-xl border border-black/10 dark:border-white/10 p-6 space-y-5">
+            <Skeleton className="w-32 h-6" />
+            {[1, 2, 3].map(row => <div key={row} className="flex justify-between gap-4"><Skeleton className="w-40 h-4" /><Skeleton className="w-16 h-4" /></div>)}
+          </div>)}
+        </div>
+
         {/* Split Section: Recent Projects & Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Recent projects list (2 cols) */}
@@ -84,7 +91,7 @@ export function AdminDashboardSkeleton() {
             </div>
           </div>
 
-          {/* Right column: System Status + Public Preview */}
+          {/* Right column: System Status */}
           <div className="space-y-5">
             {/* System Status card */}
             <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-vintage-charcoal/70 p-5 sm:p-6 space-y-4">
@@ -101,19 +108,7 @@ export function AdminDashboardSkeleton() {
               </div>
             </div>
 
-            {/* Public Preview card */}
-            <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-vintage-charcoal/70 p-5 sm:p-6 space-y-4">
-              <div className="pb-2 border-b border-black/5 dark:border-white/10">
-                <Skeleton className="w-32 h-5" />
-              </div>
-              <Skeleton className="w-full h-3.5" />
-              <Skeleton className="w-3/4 h-3.5" />
-              <div className="space-y-2 pt-1">
-                <Skeleton className="w-full h-10 rounded-lg" />
-                <Skeleton className="w-full h-10 rounded-lg" />
-                <Skeleton className="w-full h-10 rounded-lg" />
-              </div>
-            </div>
+
           </div>
         </div>
       </div>

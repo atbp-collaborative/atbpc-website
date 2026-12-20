@@ -46,37 +46,31 @@ const NAV_ITEMS = [
     name: 'Calendar',
     href: '/admin/calendar',
     icon: CalendarDays,
-    subtitle: 'scheduler & requests',
   },
   {
     name: 'Manage People',
     href: '/admin/people',
     icon: Users,
-    subtitle: 'our-people/ directory',
   },
   {
     name: 'Manage Roles',
     href: '/admin/roles',
     icon: ShieldCheck,
-    subtitle: 'roles, tracks & assignments',
   },
   {
     name: 'Manage Projects',
     href: '/admin/projects',
     icon: FolderKanban,
-    subtitle: 'works/ portfolio',
   },
   {
     name: 'Manage Content',
     href: '/admin/content',
     icon: Layers,
-    subtitle: 'pages, stages, services & CMS',
   },
   {
     name: 'Manage General Info',
     href: '/admin/general-info',
     icon: FileText,
-    subtitle: 'legal, privacy, contacts',
   },
   {
     name: 'Proposal Requests',
@@ -97,22 +91,13 @@ const NAV_ITEMS = [
     name: 'Super Admin Panel',
     href: '/admin/super-panel',
     icon: ShieldAlert,
-    subtitle: 'accounts, maintenance & security',
   },
 ];
 
 const NAV_GROUPS = [
   {
     name: 'Content Management',
-    hrefs: ['/admin/people', '/admin/roles', '/admin/projects'],
-  },
-  {
-    name: 'Info Management',
-    hrefs: ['/admin/content', '/admin/general-info'],
-  },
-  {
-    name: 'Requests Management',
-    hrefs: ['/admin/proposal-requests', '/admin/applications', '/admin/partner-applications'],
+    hrefs: ['/admin/people', '/admin/roles', '/admin/projects', '/admin/content', '/admin/general-info'],
   },
 ];
 
@@ -184,11 +169,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         />
         <div className="flex-1 min-w-0">
           <span className="block truncate">{item.name}</span>
-          {item.subtitle && (
-            <span className={`block text-micro truncate font-mono ${isActive ? 'text-white/80' : 'opacity-40'}`}>
-              {item.subtitle}
-            </span>
-          )}
         </div>
       </Link>
     );
@@ -219,9 +199,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </div>
       </div>
 
-      {/* Navigation is the only scrolling area so the profile stays visible. */}
-      <nav aria-label="Admin navigation" className="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
+      <div className="mt-5 shrink-0" aria-label="Dashboard navigation">
         {visibleNavItems.filter((item) => item.href === '/admin/dashboard').map((item) => renderNavItem(item))}
+      </div>
+
+      {/* Only the middle navigation scrolls; Dashboard and profile stay visible. */}
+      <nav aria-label="Admin navigation" className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
         {visibleNavItems.filter((item) => item.href === '/admin/calendar').map((item) => renderNavItem(item))}
         {visibleGroups.length > 0 && <div role="separator" aria-label="Content management" className="mx-3 my-3 border-t border-black/10 dark:border-white/10" />}
         {visibleGroups.map((group) => {
@@ -249,6 +232,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </section>
           );
         })}
+        {visibleNavItems.filter((item) => ['/admin/proposal-requests', '/admin/applications', '/admin/partner-applications'].includes(item.href)).map((item) => renderNavItem(item))}
         {visibleNavItems.filter((item) => item.href === '/admin/super-panel').map((item) => renderNavItem(item))}
       </nav>
 
@@ -284,7 +268,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     <>
       {/* Desktop sidebar */}
       <aside
-        className={`hidden lg:flex flex-col w-64 shrink-0 p-5 border-r h-screen sticky top-0 overflow-hidden transition-colors ${
+        className={`hidden lg:flex flex-col w-64 shrink-0 p-5 border-r h-dvh sticky top-0 overflow-hidden transition-colors ${
           isDarkMode
             ? 'bg-vintage-charcoal/95 border-white/10 text-bright-gray'
             : 'bg-white border-black/10 text-vintage-charcoal'
@@ -310,7 +294,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: 'easeInOut' }}
-              className={`fixed inset-y-0 left-0 w-72 p-5 z-10 flex flex-col shadow-2xl transition-colors ${
+              className={`fixed inset-y-0 left-0 h-dvh w-72 p-5 z-10 flex flex-col shadow-2xl transition-colors ${
                 isDarkMode
                   ? 'bg-vintage-charcoal border-r border-white/10 text-bright-gray'
                   : 'bg-white border-r border-black/10 text-vintage-charcoal'

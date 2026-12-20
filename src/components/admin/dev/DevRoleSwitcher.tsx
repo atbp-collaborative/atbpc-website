@@ -108,7 +108,7 @@ export const DevRoleSwitcher: React.FC = () => {
       >
         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
         <span className="font-semibold uppercase tracking-wider text-[11px]">
-          Gate Pass: <span className="text-space-sparkle">{currentRole}</span>
+          Gate Pass: <span className="text-white">{currentRole}</span>
         </span>
         {isOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
       </button>
