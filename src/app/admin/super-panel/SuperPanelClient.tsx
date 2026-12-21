@@ -87,7 +87,7 @@ export function SuperPanelClient() {
     },
     {
       key: 'rbac',
-      label: 'RBAC Permissions',
+      label: 'Admin Permissions',
       icon: Sliders,
     },
     {

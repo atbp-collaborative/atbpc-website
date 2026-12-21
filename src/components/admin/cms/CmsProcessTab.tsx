@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useMemo, useRef } from 'react';
 import {
   Compass,
@@ -116,6 +118,10 @@ export const CmsProcessTab: React.FC<CmsProcessTabProps> = ({
     if (!editingStage || !initialStageRef.current) return false;
     return JSON.stringify(editingStage) !== JSON.stringify(initialStageRef.current);
   }, [editingStage]);
+
+  useEscapeDismiss(Boolean(editingPhilosophy), () => setEditingPhilosophy(null));
+  useEscapeDismiss(Boolean(editingGroup), () => setEditingGroup(null));
+  useEscapeDismiss(Boolean(editingStage), () => setEditingStage(null));
 
   const inputClass = `w-full text-caption px-3.5 py-2 rounded-lg border outline-none transition-all ${
     isDarkMode

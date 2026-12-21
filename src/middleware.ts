@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { adminLoginDestination } from '@/lib/admin/login-destination';
 
 // In-memory module cache for edge worker to avoid querying Supabase on every single request
 let cachedSettings: {
@@ -276,10 +277,9 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // If fully authenticated (and 2FA is not pending) and visiting /admin/login, redirect to /admin/dashboard
-    if (user && !isMfaPending && pathname === '/admin/login') {
-      const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/admin/dashboard';
+    // Resume the requested admin page, unless Calendar explicitly requires MFA enrollment.
+    if (user && !isMfaPending && pathname === '/admin/login' && request.nextUrl.searchParams.get('mfa') !== 'required') {
+      const dashUrl = new URL(adminLoginDestination(request.nextUrl.searchParams.get('next')), request.url);
       return NextResponse.redirect(dashUrl);
     }
   }

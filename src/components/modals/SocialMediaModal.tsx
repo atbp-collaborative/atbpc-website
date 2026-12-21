@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { TextField } from '@/components/forms/form-fields';
+import { hasInput } from '@/lib/forms/modalValidation';
+import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
 
 interface SocialMediaModalProps {
   isOpen: boolean;
@@ -51,8 +53,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
     onSave({ facebook, instagram, websiteLink });
     onClose();
   };
-
-  const isSaveDisabled = !(facebook.trim() || instagram.trim() || websiteLink.trim());
+  const isSaveDisabled = !hasInput(facebook) || !isUrlOrHandle(facebook) || !hasInput(instagram) || !isUrlOrHandle(instagram) || !isHttpUrl(websiteLink);
 
   return (
     <AnimatePresence>
@@ -80,7 +81,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
               <div className="flex items-center gap-3">
                 <div>
                   <h2 className="text-h2 font-sans font-bold tracking-tight lowercase">Social Media</h2>
-                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">Provide at least one profile or link</p>
+                  <p className="text-mini opacity-60 font-sans uppercase tracking-wider">Add all social media links</p>
                 </div>
               </div>
               <button onClick={onClose} className={`p-2 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/10 text-bright-gray/80 hover:text-white' : 'hover:bg-vintage-charcoal/10 text-vintage-charcoal/80 hover:text-vintage-charcoal'}`}>
@@ -97,6 +98,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
                 onChange={(_, val) => setFacebook(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
               <TextField
                 name="instagram"
@@ -106,8 +108,10 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
                 onChange={(_, val) => setInstagram(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
               <TextField
+                type="url"
                 name="websiteLink"
                 label="Website"
                 value={websiteLink}
@@ -115,6 +119,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
                 onChange={(_, val) => setWebsiteLink(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
             </div>
 
@@ -124,7 +129,7 @@ export const SocialMediaModal: React.FC<SocialMediaModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

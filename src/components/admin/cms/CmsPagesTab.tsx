@@ -274,7 +274,7 @@ export const CmsPagesTab: React.FC<CmsPagesTabProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 border-black/10 dark:border-white/10">
           <div>
             <h3 className="text-body font-bold flex items-center gap-2">
-              <Globe size={18} className="text-space-sparkle" /> Content Pages ({filteredSubpages.length})
+              <Globe size={18} className="text-space-sparkle" /> Page Visibility ({filteredSubpages.length})
             </h3>
             <p className="text-mini opacity-60">
               Manage publication visibility for Studio and Work subpages. All changes require confirmation.

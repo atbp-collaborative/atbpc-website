@@ -4,10 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
+import { hasInput, isEmailInputValid, isFullAddressComplete } from '@/lib/forms/modalValidation';
 import { TextField } from '@/components/forms/form-fields';
 import { AddressField } from '@/components/forms/form-fields/AddressField';
 import { PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { isAddressComplete } from '@/lib/forms/career.schema';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface EmergencyContactModalProps {
   isOpen: boolean;
@@ -80,21 +82,21 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const isEmailValid = emailRegex.test(email.trim());
+  const isEmailValid = isEmailInputValid(email);
   const isApplicantAddressValid = isAddressComplete(applicantAddress);
-  const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isAddressComplete(address);
+  const isAddressValid = sameAsApplicant ? isApplicantAddressValid : isFullAddressComplete(address);
 
   const isSaveDisabled = 
-    !name.trim() || 
-    !relationship.trim() || 
-    !number.trim() || 
+    !hasMinText(name) ||
+    !hasMinText(relationship) ||
+    !isPhoneValid(number) ||
+    !isPhoneValid(landline) ||
     !isEmailValid || 
     !isAddressValid;
 
   const handleSave = () => {
     const finalAddress = sameAsApplicant ? (applicantAddress || EMPTY_PH_ADDRESS) : address;
-    onSave(name, relationship, number, landline, email, sameAsApplicant, finalAddress);
+    onSave(name, relationship, normalizePhone(number), normalizePhone(landline), email, sameAsApplicant, finalAddress);
     onClose();
   };
 
@@ -154,6 +156,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 required
               />
               <TextField
+                type="tel"
                 name="emergency-number"
                 label="Phone Number"
                 value={number}
@@ -164,6 +167,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 required
               />
               <TextField
+                type="tel"
                 name="emergency-landline"
                 label="Landline"
                 value={landline}
@@ -171,8 +175,10 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onChange={(_, val) => setLandline(val)}
                 isDarkMode={isDarkMode}
                 theme="neutral"
+                required
               />
               <TextField
+                type="email"
                 name="emergency-email"
                 label="Email"
                 value={email}
@@ -194,12 +200,6 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                   Same as applicant's address
                 </label>
 
-                {sameAsApplicant && !isApplicantAddressValid && (
-                  <p className="text-micro text-amber-500 font-medium">
-                    Please complete all address fields on the main form first, or uncheck this option to enter an address below.
-                  </p>
-                )}
-
                 {!sameAsApplicant && (
                   <AddressField
                     name="emergencyContactAddress"
@@ -208,6 +208,8 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                     isDarkMode={isDarkMode}
                     theme="neutral"
                     columns={1}
+                    required
+                    requireAllFields
                   />
                 )}
               </div>
@@ -219,7 +221,7 @@ export const EmergencyContactModal: React.FC<EmergencyContactModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

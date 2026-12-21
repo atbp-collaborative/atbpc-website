@@ -6,7 +6,6 @@ import { TextField } from '@/components/forms/form-fields/TextField';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
 import { AddressField } from '@/components/forms/form-fields/AddressField';
 import { EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
-import { Button } from '@/components/primitives/buttons/Button';
 import { Plus, Trash2, Info } from 'lucide-react';
 
 interface Props {
@@ -85,7 +84,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
               <TextField 
                 name="firstName" label="Given Name" 
                 value={person.firstName || ''} onChange={(_, val) => handleUpdate(i, 'firstName', val)} 
-                isDarkMode={isDarkMode} 
+                isDarkMode={isDarkMode} required
               />
               <TextField 
                 name="middleName" label="Middle Name" 
@@ -95,7 +94,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
               <TextField 
                 name="lastName" label="Last Name" 
                 value={person.lastName || ''} onChange={(_, val) => handleUpdate(i, 'lastName', val)} 
-                isDarkMode={isDarkMode} 
+                isDarkMode={isDarkMode} required
               />
               <TextField 
                 name="title" label="Title / Suffix / Prefix" 
@@ -108,12 +107,12 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
               <TextField 
                 type="tel" name="contactNo" label="Contact No." 
                 value={person.contactNo || ''} onChange={(_, val) => handleUpdate(i, 'contactNo', val)} 
-                isDarkMode={isDarkMode} 
+                isDarkMode={isDarkMode} required
               />
               <TextField 
                 type="email" name="email" label="Email Address" 
                 value={person.email || ''} onChange={(_, val) => handleUpdate(i, 'email', val)} 
-                isDarkMode={isDarkMode} 
+                isDarkMode={isDarkMode} required
               />
             </div>
           </div>
@@ -145,7 +144,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
         <div className="grid grid-cols-1 gap-4 mb-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-center">
             <label className="text-caption font-semibold block opacity-90 lg:pr-4">
-              Will the project be named after a business or a private entity?
+              Will the project be named after a business or a private entity? *
             </label>
             <div className="w-full">
               <SelectField
@@ -158,6 +157,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
                 value={formData.businessEntity || ''}
                 onChange={(name, val) => updateField('businessEntity', val)}
                 isDarkMode={isDarkMode}
+                required
               />
             </div>
           </div>
@@ -170,6 +170,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
                 value={formData.businessName || ''}
                 onChange={(_name, val) => updateField('businessName', val)}
                 isDarkMode={isDarkMode}
+                required
               />
               <TextField
                 name="landline"
@@ -178,6 +179,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
                 value={formData.landline || ''}
                 onChange={(_name, val) => updateField('landline', val)}
                 isDarkMode={isDarkMode}
+                required
               />
             </div>
           )}
@@ -189,6 +191,7 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
               value={formData.clientAddress || EMPTY_PH_ADDRESS}
               onChange={(_name, val) => updateField('clientAddress', val)}
               isDarkMode={isDarkMode}
+              required requireAllFields
             />
           </div>
         </div>
@@ -199,12 +202,12 @@ export const Step1Contact: React.FC<Props> = ({ formData, updateField, isDarkMod
 
       {personToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className={`w-full max-w-sm p-6 rounded-2xl ${isDarkMode ? 'bg-vintage-charcoal border border-bright-gray/20' : 'bg-white border border-vintage-charcoal/20'}`}>
-            <h3 className="font-bold text-lg mb-2">Confirm Deletion</h3>
+          <div role="dialog" aria-modal="true" aria-labelledby="confirm-deletion-title" className={`w-full max-w-sm p-6 rounded-2xl ${isDarkMode ? 'bg-vintage-charcoal border border-bright-gray/20' : 'bg-white border border-vintage-charcoal/20'}`}>
+            <h3 id="confirm-deletion-title" className="font-bold text-lg mb-2">Confirm Deletion</h3>
             <p className="mb-6 opacity-80 text-sm">Are you sure you want to remove this person? All their details will be lost.</p>
-            <div className="flex justify-end gap-3">
-              <Button type="outline" onClick={() => setPersonToDelete(null)} label="Cancel" />
-              <Button type="filled" onClick={confirmRemove} label="Delete" className="bg-red-500 hover:bg-red-600 border-red-500" />
+            <div className="grid grid-cols-2 gap-4 w-full">
+              <button type="button" onClick={() => setPersonToDelete(null)} className={`w-full min-w-0 rounded-xl py-2 px-4 border text-caption font-medium cursor-pointer ${isDarkMode ? 'border-bright-gray/30 text-white hover:bg-white/10' : 'border-vintage-charcoal/30 text-vintage-charcoal hover:bg-vintage-charcoal/5'}`}>Cancel</button>
+              <button type="button" onClick={confirmRemove} className="w-full min-w-0 rounded-xl py-2 px-4 bg-red-500 text-white text-caption font-medium cursor-pointer hover:bg-red-600">Delete</button>
             </div>
           </div>
         </div>

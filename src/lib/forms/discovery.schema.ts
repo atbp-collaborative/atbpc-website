@@ -1,5 +1,7 @@
 import { FieldConfig, PhAddress, EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
 import { z } from 'zod';
+import { DEMO_EVENT_TYPES, FIXED_SLOTS, isMultipleDaysDateAllowed, isPublicDateAllowed, meetUpDatesInRange, minutesFromTime, timeFromMinutes } from '@/lib/calendar/calendar-demo';
+import { hasMinText, hasOptionalMinText, isHttpUrl, isPhoneValid } from './inputValidation';
 
 export interface DiscoverySessionFormData {
   title: string;
@@ -11,9 +13,11 @@ export interface DiscoverySessionFormData {
   address: PhAddress;
   clientAddress: PhAddress;
   meetingType: 'meet-up' | 'online' | '';
+  bookingMode: 'timed' | 'all-day';
   venue: string;
   location: string;
   date?: string;
+  endDate?: string;
   startTime?: string;
   endTime?: string;
   projectCategory: string;
@@ -32,9 +36,11 @@ export const INITIAL_DISCOVERY_DATA: DiscoverySessionFormData = {
   address: EMPTY_PH_ADDRESS,
   clientAddress: EMPTY_PH_ADDRESS,
   meetingType: '',
+  bookingMode: 'timed',
   venue: '',
   location: '',
   date: '',
+  endDate: '',
   startTime: '',
   endTime: '',
   projectCategory: '',
@@ -51,49 +57,93 @@ export const DISCOVERY_LEFT_FIELDS: FieldConfig[] = [
   { type: 'email', name: 'email', label: 'Email Address', required: true },
 ];
 
-export const discoverySchema = z.object({
-  firstName: z.string().min(1, "Given Name is required"),
+const addressSchema = z.object({
+  country: z.string(),
+  regionCode: z.string().optional(),
+  regionName: z.string().optional(),
+  provinceCode: z.string().optional(),
+  provinceName: z.string().optional(),
+  cityCode: z.string().optional(),
+  cityName: z.string().optional(),
+  barangayCode: z.string().optional(),
+  barangayName: z.string().optional(),
+  addressLine: z.string().optional(),
+}).passthrough();
+
+export function isAddressValid(address?: PhAddress | null): boolean {
+  if (!address?.country?.trim()) return false;
+  if (!hasOptionalMinText(address.addressLine)) return false;
+  if (address.country !== 'Philippines' && ![address.regionName, address.provinceName, address.barangayName].every(hasOptionalMinText)) return false;
+  const hasCity = Boolean(address.cityCode?.trim() || hasMinText(address.cityName));
+  if (!hasCity) return false;
+  if (address.country !== 'Philippines') return true;
+  return Boolean((address.regionCode?.trim() || address.regionName?.trim()) &&
+    (address.provinceCode?.trim() || address.provinceName?.trim()));
+}
+
+export function isValidLocationUrl(value: string): boolean {
+  return isHttpUrl(value);
+}
+
+function isValidBookingSelection(data: Pick<DiscoverySessionFormData, 'meetingType' | 'bookingMode' | 'date' | 'endDate' | 'startTime' | 'endTime'>): boolean {
+  if (!data.meetingType || !data.date) return false;
+  if (data.bookingMode === 'all-day') {
+    return data.meetingType === 'meet-up' && Boolean(data.endDate &&
+      isMultipleDaysDateAllowed(data.date) && isMultipleDaysDateAllowed(data.endDate) && data.endDate >= data.date &&
+      meetUpDatesInRange(data.date, data.endDate).length);
+  }
+  if (!isPublicDateAllowed(data.date, data.meetingType)) return false;
+  if (data.startTime === 'all-day') return data.meetingType === 'meet-up' && !data.endTime;
+  if (!data.startTime || !FIXED_SLOTS.includes(data.startTime as typeof FIXED_SLOTS[number])) return false;
+  return data.endTime === timeFromMinutes(minutesFromTime(data.startTime) + DEMO_EVENT_TYPES[data.meetingType].duration);
+}
+
+export const discoveryIntakeSchema = z.object({
+  firstName: z.string().trim().min(1, "Given Name is required"),
   middleName: z.string().optional(),
-  lastName: z.string().min(1, "Last Name is required"),
+  lastName: z.string().trim().min(1, "Last Name is required"),
   title: z.string().optional(),
   email: z.string().email("Invalid email address"),
-  contactNumber: z.string().min(1, "Contact Number is required"),
-  address: z.object({
-    country: z.string().optional(),
-    regionCode: z.string().optional(),
-    regionName: z.string().optional(),
-    provinceCode: z.string().optional(),
-    provinceName: z.string().optional(),
-    cityCode: z.string().optional(),
-    cityName: z.string().optional(),
-    barangayCode: z.string().optional(),
-    barangayName: z.string().optional(),
-    addressLine: z.string().optional(),
-    streetAddress: z.string().optional(),
-  }).passthrough().optional(),
-  clientAddress: z.any().optional(),
+  contactNumber: z.string().refine(isPhoneValid, 'Enter a valid contact number'),
+  address: addressSchema,
+  clientAddress: addressSchema,
   meetingType: z.enum(['meet-up', 'online', '']),
-  venue: z.string().optional(),
-  location: z.any().optional(),
-  date: z.string().optional(),
-  startTime: z.string().optional(),
-  endTime: z.string().optional(),
-  projectCategory: z.string().min(1, "Project Category is required"),
-  projectTypology: z.string().min(1, "Project Typology is required"),
-  projectType: z.string().min(1, "Project Type is required"),
+  bookingMode: z.enum(['timed', 'all-day']),
+  venue: z.string().refine(hasOptionalMinText, 'Venue must be at least 3 characters').optional(),
+  location: z.string().optional(),
+  date: z.string().min(1, 'Date is required'),
+  endDate: z.string().optional(),
+  startTime: z.string(),
+  endTime: z.string(),
+  projectCategory: z.string().trim().min(1, "Project Category is required"),
+  projectTypology: z.string().trim().min(1, "Project Typology is required"),
+  projectType: z.string().trim().min(1, "Project Type is required"),
   calBookingId: z.string().optional(),
 }).superRefine((data, ctx) => {
+  if (!isAddressValid(data.clientAddress as PhAddress)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Client address is required', path: ['clientAddress'] });
+  }
+  if (!isAddressValid(data.address as PhAddress)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Project address is required', path: ['address'] });
+  }
   if (data.meetingType === '') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Meeting Type is required", path: ['meetingType'] });
   } else if (data.meetingType === 'meet-up') {
     const ven = typeof data.venue === 'string' ? data.venue.trim() : '';
-    const loc = typeof data.location === 'string' ? data.location.trim() : (data.location?.address || '');
-    if (!ven) {
+    const loc = data.location?.trim() || '';
+    if (!hasMinText(ven)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Venue is required for meet-up", path: ['venue'] });
     }
-    if (!loc) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Location map link is required for meet-up", path: ['location'] });
+    if (!isValidLocationUrl(loc)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'A valid location URL is required for meet-up', path: ['location'] });
     }
+  }
+});
+
+// Public and admin flows share intake validation; only scheduling policy differs.
+export const discoverySchema = discoveryIntakeSchema.superRefine((data, ctx) => {
+  if (!isValidBookingSelection(data)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select an available schedule', path: ['date'] });
   }
 });
 
@@ -107,9 +157,9 @@ export function isClientDetailsValid(data: DiscoverySessionFormData): boolean {
   const contactNumber = typeof data.contactNumber === 'string' ? data.contactNumber.trim() : '';
   const email = typeof data.email === 'string' ? data.email.trim() : '';
 
-  if (!firstName || !lastName || !contactNumber || !email) return false;
+  if (!firstName || !lastName || !isPhoneValid(contactNumber) || !email) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
+  return emailRegex.test(email) && isAddressValid(data.clientAddress);
 }
 
 export function isProjectDetailsValid(data: DiscoverySessionFormData): boolean {
@@ -119,19 +169,14 @@ export function isProjectDetailsValid(data: DiscoverySessionFormData): boolean {
   const pType = typeof data.projectType === 'string' ? data.projectType.trim() : '';
   if (!cat || !typ || !pType) return false;
 
-  const addr = data.address;
-  if (!addr) return false;
-  const hasRegion = Boolean(addr.regionCode?.trim() || addr.regionName?.trim());
-  const hasCity = Boolean(addr.cityCode?.trim() || addr.cityName?.trim());
-  const hasBarangay = Boolean(addr.barangayCode?.trim() || addr.barangayName?.trim());
-  return hasRegion && hasCity && hasBarangay;
+  return isAddressValid(data.address);
 }
 
 export function isVenueDetailsValid(data: DiscoverySessionFormData): boolean {
   if (!data) return false;
   const ven = typeof data.venue === 'string' ? data.venue.trim() : '';
-  const loc = typeof data.location === 'string' ? data.location.trim() : (typeof data.location === 'object' && data.location ? 'valid' : '');
-  return Boolean(ven && loc);
+  const loc = typeof data.location === 'string' ? data.location.trim() : '';
+  return Boolean(hasMinText(ven) && isValidLocationUrl(loc));
 }
 
 export function isDiscoveryFormComplete(data: DiscoverySessionFormData): boolean {
@@ -140,5 +185,5 @@ export function isDiscoveryFormComplete(data: DiscoverySessionFormData): boolean
   if (!isProjectDetailsValid(data)) return false;
   if (!data.meetingType) return false;
   if (data.meetingType === 'meet-up' && !isVenueDetailsValid(data)) return false;
-  return true;
+  return isValidBookingSelection(data);
 }

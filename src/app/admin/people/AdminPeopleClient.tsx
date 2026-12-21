@@ -5,6 +5,8 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
@@ -89,7 +91,7 @@ const EMPTY_MEMBER: Member = {
   affiliations: [],
   categories: ['designers'],
   involvement: [],
-  isDraft: false,
+  isDraft: true,
 };
 
 const isFounder = (member?: { id?: string; role?: string; name?: string } | null) => {
@@ -510,7 +512,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Pronouns <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       required
                       value={formData.pronouns || ''}
                       onChange={(e) => setFormData((prev) => ({ ...prev, pronouns: e.target.value }))}
@@ -521,7 +523,7 @@ export function AdminPeopleClient({
                       <option value="She/Her">She/Her</option>
                       <option value="They/Them">They/Them</option>
                       <option value="Prefer not to say">Prefer not to say</option>
-                    </select>
+                    </AdminSelect>
                   </div>
                 </div>
 
@@ -530,7 +532,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Career Track <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       required
                       value={formData.trackId || 'PROF'}
                       onChange={(e) => setFormData((prev) => ({ ...prev, trackId: e.target.value }))}
@@ -542,7 +544,7 @@ export function AdminPeopleClient({
                           {t.name}
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">
@@ -639,7 +641,7 @@ export function AdminPeopleClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       License Title
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.professionalLicenseTitle || ''}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -657,7 +659,7 @@ export function AdminPeopleClient({
                           {lic.title} {lic.abbreviation ? `(${lic.abbreviation})` : ''}
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">
@@ -1075,7 +1077,7 @@ export function AdminPeopleClient({
             <Button
               type="filled"
               onClick={startCreate}
-              className="hidden md:inline-flex !py-2 !px-4 text-mini font-semibold"
+              className={filteredMembers.length > 0 ? "hidden md:inline-flex !py-2 !px-4 text-mini font-semibold" : "hidden"}
             >
               <Plus size={14} className="mr-1 inline" /> Add Member
             </Button>
@@ -1190,6 +1192,7 @@ export function AdminPeopleClient({
               {isSavingOrder ? 'Saving...' : 'Save Changes'}
             </Button>
           )}
+          {filteredMembers.length > 0 && (
           <Button
             type="filled"
             onClick={startCreate}
@@ -1198,6 +1201,7 @@ export function AdminPeopleClient({
           >
             <Plus size={14} className="mr-1 inline" /> Add Member
           </Button>
+          )}
         </div>
 
         {/* Members Table / Grid */}
@@ -1443,7 +1447,7 @@ export function AdminPeopleClient({
           >
             <Users size={32} className="mx-auto opacity-30 text-space-sparkle" />
             <p className="text-caption opacity-60">No members matched the selected filters.</p>
-            <Button type="filled" onClick={startCreate} className="!py-1.5 !px-4 text-mini">
+            <Button type="filled" onClick={startCreate} className="mx-auto !py-1.5 !px-4 text-mini">
               Add New Member
             </Button>
           </div>

@@ -1,32 +1,72 @@
 import { z } from 'zod';
-import { EMPTY_PH_ADDRESS } from '@/components/forms/form-fields/types';
+import { EMPTY_PH_ADDRESS, PhAddress } from '@/components/forms/form-fields/types';
+import { hasMinText, isPhoneValid, isTextAreaValid, normalizePhone } from './inputValidation';
+import { MAX_PROPOSAL_ATTACHMENTS, STANDARD_MAX_FILE_BYTES } from './fileValidation';
+import { DocumentDelivery, EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from './documents';
+
+const filled = (value?: string | null) => Boolean(value?.trim());
+
+export function isProposalAddressComplete(address?: PhAddress | null): boolean {
+  if (!address || !filled(address.country) || !hasMinText(address.addressLine)) return false;
+  if (address.country === 'Philippines') {
+    return [address.regionCode, address.provinceCode, address.cityCode, address.barangayCode].every(filled);
+  }
+  return [address.regionName, address.provinceName, address.cityName, address.barangayName].every(hasMinText);
+}
+
+const addressSchema = z.custom<PhAddress>((value) => isProposalAddressComplete(value as PhAddress), 'Complete every address field');
+const documentSchema = z.object({
+  name: z.string().min(1),
+  type: z.string(),
+  size: z.number().max(STANDARD_MAX_FILE_BYTES),
+  content: z.string().min(1),
+});
+const uploadedDocumentSchema = z.union([documentSchema, z.custom<File>(value => typeof File !== 'undefined' && value instanceof File && value.size <= STANDARD_MAX_FILE_BYTES)]);
+const proposalDocumentFields = [
+  { name: 'attachments', label: 'References / attachments', accept: '.pdf', multiple: true },
+  { name: 'tctDocument', label: 'TCT / OCT / CCT', required: true, accept: '.pdf' },
+  { name: 'lotPlanDocument', label: 'Lot Plan / Lease Plan', required: true, accept: '.pdf' },
+  { name: 'dorDocument', label: 'Deed of Restrictions', required: true, accept: '.pdf' },
+];
+export const getProposalDocumentFields = () => proposalDocumentFields;
 
 export const personSchema = z.object({
-  firstName: z.string().min(1, 'Given name is required'),
+  firstName: z.string().trim().min(1, 'Given name is required'),
   middleName: z.string().optional(),
-  lastName: z.string().min(1, 'Last name is required'),
+  lastName: z.string().trim().min(1, 'Last name is required'),
   title: z.string().optional(),
-  contactNo: z.string().min(1, 'Contact number is required'),
+  contactNo: z.string().refine(isPhoneValid, 'Enter a valid contact number').transform(normalizePhone),
   email: z.string().email('Valid email is required'),
 });
 
-export const proposalSchema = z.object({
-  businessEntity: z.string().min(1, 'Business Entity is required'),
-  businessName: z.string().optional(),
-  clientAddress: z.any(),
-  landline: z.string().optional(),
+const contactFields = {
+  clientAddress: addressSchema,
   principalDecisionMakers: z.array(personSchema).min(1, 'At least one principal decision maker is required').max(2),
-  authorizedRepresentatives: z.array(personSchema).max(1).optional(),
+};
 
+const contactSchema = z.discriminatedUnion('businessEntity', [
+  z.object({ ...contactFields, businessEntity: z.literal('Private Entity') }),
+  z.object({
+    ...contactFields,
+    businessEntity: z.literal('Business'),
+    businessName: z.string().refine(hasMinText, 'Business name must be at least 3 characters'),
+    landline: z.string().refine(isPhoneValid, 'Enter a valid landline number').transform(normalizePhone),
+    authorizedRepresentatives: z.array(personSchema).min(1, 'Authorized representative is required for a business entity').max(1),
+  }),
+]);
+
+const servicesSchema = z.object({
   category: z.string().min(1, 'Category is required'),
   typology: z.string().min(1, 'Typology is required'),
   projectType: z.string().min(1, 'Project type is required'),
-  services: z.string().min(1, 'Services are required'),
-  scope: z.string().min(1, 'Scope is required'),
+  services: z.string().optional(),
+  scope: z.string().optional(),
+});
 
-  propertyAreaType: z.enum(['tla', 'tua']),
+const propertySchema = z.object({
+  propertyAreaType: z.string().refine(value => ['tla', 'tua'].includes(value), 'Area type is required'),
   propertyAreaSize: z.string().min(1, 'Property area size is required'),
-  projectAddress: z.any(),
+  projectAddress: addressSchema,
   mapCoordinates: z.object({
     lat: z.number(),
     lng: z.number(),
@@ -34,54 +74,54 @@ export const proposalSchema = z.object({
   }).optional().nullable(),
 
   constructionBudget: z.string().min(1, 'Construction budget is required'),
-  targetDate: z.string().optional(),
+  targetDate: z.string().min(1, 'Target date is required'),
+});
 
+const additionalSchema = z.object({
   attachments: z.array(z.object({
     name: z.string(),
     type: z.string(),
-    size: z.number(),
+    size: z.number().max(STANDARD_MAX_FILE_BYTES),
     content: z.string() // base64
-  })).optional(),
+  })).max(MAX_PROPOSAL_ATTACHMENTS).optional(),
   
-  superstitions: z.string().optional(),
+  superstitions: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 
-  tctDocument: z.object({
-    name: z.string(),
-    type: z.string(),
-    size: z.number(),
-    content: z.string()
-  }).optional(),
-  lotPlanDocument: z.object({
-    name: z.string(),
-    type: z.string(),
-    size: z.number(),
-    content: z.string()
-  }).optional(),
-  dorDocument: z.object({
-    name: z.string(),
-    type: z.string(),
-    size: z.number(),
-    content: z.string()
-  }).optional(),
+  tctDocument: uploadedDocumentSchema.optional(),
+  lotPlanDocument: uploadedDocumentSchema.optional(),
+  dorDocument: uploadedDocumentSchema.optional(),
+  documentDelivery: z.any().optional(),
 
-  hasProjectManager: z.string().optional(),
-  additionalInfo: z.string().optional(),
+  hasProjectManager: z.string().min(1, 'Project manager declaration is required'),
+  additionalInfo: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
 }).superRefine((data, ctx) => {
-  // If about the client is a business, require authorized representatives
-  // Note: Since 'businessEntity' is now required, it will always be a business in this context,
-  // but let's assume if businessEntity is filled, we need an authorized rep.
-  if (data.businessEntity && data.businessEntity.trim().length > 0) {
-    if (!data.authorizedRepresentatives || data.authorizedRepresentatives.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Authorized representative is required for a business entity',
-        path: ['authorizedRepresentatives'],
-      });
-    }
+  if (!isDocumentSetValid(proposalDocumentFields, data.documentDelivery,
+      { attachments: data.attachments, tctDocument: data.tctDocument, lotPlanDocument: data.lotPlanDocument, dorDocument: data.dorDocument })) {
+    ctx.addIssue({ code: 'custom', message: 'Complete the required documents or shared folder information', path: ['documentDelivery'] });
+  }
+  if (data.hasProjectManager === 'Yes' && !isTextAreaValid(data.additionalInfo, true)) {
+    ctx.addIssue({ code: 'custom', message: 'Project manager or builder details are required', path: ['additionalInfo'] });
   }
 });
 
-export type ProposalFormData = z.infer<typeof proposalSchema>;
+export const proposalSchema = z.intersection(z.intersection(contactSchema, servicesSchema), z.intersection(propertySchema, additionalSchema));
+
+export const isProposalContactComplete = (data: Partial<ProposalFormData>) => contactSchema.safeParse(data).success;
+export const isProposalServicesComplete = (data: Partial<ProposalFormData>) => servicesSchema.safeParse(data).success;
+export const isProposalPropertyComplete = (data: Partial<ProposalFormData>) => propertySchema.safeParse(data).success;
+export const isProposalAdditionalComplete = (data: Partial<ProposalFormData>) => additionalSchema.safeParse(data).success;
+
+type AdditionalData = z.infer<typeof additionalSchema>;
+type DocumentKeys = 'tctDocument' | 'lotPlanDocument' | 'dorDocument';
+export type ProposalFormData = {
+  businessEntity: string;
+  businessName?: string;
+  clientAddress: PhAddress;
+  landline?: string;
+  principalDecisionMakers: z.infer<typeof personSchema>[];
+  authorizedRepresentatives?: Partial<z.infer<typeof personSchema>>[];
+} & z.infer<typeof servicesSchema> & z.infer<typeof propertySchema> &
+  Omit<AdditionalData, DocumentKeys> & Partial<Pick<AdditionalData, DocumentKeys>>;
 
 export const defaultProposalFormData: ProposalFormData = {
   businessEntity: '',
@@ -95,13 +135,14 @@ export const defaultProposalFormData: ProposalFormData = {
   projectType: '',
   services: '',
   scope: '',
-  propertyAreaType: 'tla',
+  propertyAreaType: '',
   propertyAreaSize: '',
   projectAddress: { ...EMPTY_PH_ADDRESS } as any,
   mapCoordinates: null,
   constructionBudget: '',
   targetDate: '',
   attachments: [],
+  documentDelivery: { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} } as DocumentDelivery,
   superstitions: '',
   hasProjectManager: '',
   additionalInfo: '',

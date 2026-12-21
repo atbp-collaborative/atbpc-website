@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Menu, X, Calendar, FileText } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
+import { DESKTOP_NAV_QUERY } from '@/lib/navigation/breakpoints';
 import { ROUTES } from '@/lib/navigation/routes';
 import {
   WORKS_NAV_STRUCTURE,
@@ -46,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isHeroPage = pathname === '/';
   const isHeaderTransparent = isStudioLanding || isWorksLanding || isContactLanding;
 
-  const isWorksCategory = filterCategories.includes(currentCategoryFilter) || WORKS_CATEGORIES.some(c => c.id === currentCategoryFilter);
+  const isWorksCategory = currentCategoryFilter === 'All' || filterCategories.includes(currentCategoryFilter) || WORKS_CATEGORIES.some(c => c.id === currentCategoryFilter);
   const isSingleProjectPage = pathname.startsWith('/works/') && worksSlug && !isWorksCategory;
   const isContactInfoPage = pathname === ROUTES.contactInfo;
   const hideHeaderCtas = isSingleProjectPage || isContactInfoPage;
@@ -67,6 +68,15 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('resize', updateHeight);
     return () => window.removeEventListener('resize', updateHeight);
   }, []);
+
+  React.useEffect(() => {
+    const desktop = window.matchMedia(DESKTOP_NAV_QUERY);
+    const closeOnDesktop = () => {
+      if (desktop.matches) setIsMobileMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [setIsMobileMenuOpen]);
 
   return (
     <header
@@ -97,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center space-x-8 text-caption font-light tracking-widest uppercase relative">
+          <nav className="hidden desktop-nav:flex items-center space-x-8 text-caption font-light tracking-widest uppercase relative">
             <NavItem
               label="Works"
               translation="Gawâ"
@@ -180,7 +190,8 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle mobile navigation menu"
-            className={`lg:hidden p-2 cursor-pointer ${isHeaderTransparent ? 'text-white' : 'text-inherit'}`}
+            aria-expanded={isMobileMenuOpen}
+            className={`desktop-nav:hidden p-2 cursor-pointer ${isHeaderTransparent ? 'text-white' : 'text-inherit'}`}
           >
             {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>

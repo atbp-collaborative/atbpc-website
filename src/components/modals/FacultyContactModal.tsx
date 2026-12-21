@@ -6,6 +6,8 @@ import { X, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { TextField } from '@/components/forms/form-fields';
 import { FacultyContacts } from '@/lib/forms/career.schema';
+import { hasInput, isEmailInputValid } from '@/lib/forms/modalValidation';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface FacultyContactModalProps {
   isOpen: boolean;
@@ -47,7 +49,9 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
   }, [isOpen, onClose]);
 
   const handleSave = () => {
-    onSave(contacts);
+    onSave(Object.fromEntries(Object.entries(contacts).map(([key, contact]) => [key, {
+      ...contact, contactNumber: normalizePhone(contact.contactNumber), landline: normalizePhone(contact.landline),
+    }])) as FacultyContacts);
     onClose();
   };
 
@@ -68,6 +72,11 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
     { key: 'guidanceOfficer', label: 'Guidance Officer' },
     { key: 'disciplineOfficer', label: 'Discipline Officer' },
   ];
+  const isSaveDisabled = sections.some(({ key }) => {
+    const contact = contacts[key];
+    return !hasMinText(contact.name) || !isPhoneValid(contact.contactNumber) ||
+      !isPhoneValid(contact.landline) || !isEmailInputValid(contact.email);
+  });
 
   return (
     <AnimatePresence>
@@ -136,8 +145,10 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'name', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
+                            type="tel"
                             name={`${section.key}-contact`}
                             label="Contact Number"
                             value={contacts[section.key].contactNumber}
@@ -145,8 +156,10 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'contactNumber', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
+                            type="tel"
                             name={`${section.key}-landline`}
                             label="Landline"
                             value={contacts[section.key].landline}
@@ -154,8 +167,10 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'landline', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                           <TextField
+                            type="email"
                             name={`${section.key}-email`}
                             label="Email"
                             value={contacts[section.key].email}
@@ -163,6 +178,7 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
                             onChange={(_, val) => handleChange(section.key, 'email', val)}
                             isDarkMode={isDarkMode}
                             theme="neutral"
+                            required
                           />
                         </div>
                       </motion.div>
@@ -176,8 +192,9 @@ export const FacultyContactModal: React.FC<FacultyContactModalProps> = ({
               <Button
                 label="Save Contacts"
                 onClick={handleSave}
+                disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

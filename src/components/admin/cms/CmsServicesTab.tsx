@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Briefcase,
@@ -83,6 +85,9 @@ export const CmsServicesTab: React.FC<CmsServicesTabProps> = ({
 
   // Accordion Item Edit State
   const [editingAccordion, setEditingAccordion] = useState<ServiceAccordionItem | null>(null);
+
+  useEscapeDismiss(Boolean(editingHeader), () => setEditingHeader(null));
+  useEscapeDismiss(Boolean(editingAccordion), () => setEditingAccordion(null));
   const initialAccordionRef = useRef<ServiceAccordionItem | null>(null);
 
   // Derive active accordions for current service (with fallback if empty)

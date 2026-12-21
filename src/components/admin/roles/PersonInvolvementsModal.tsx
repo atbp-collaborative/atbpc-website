@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { PersonCircleAvatar } from '@/components/primitives/PersonCircleAvatar';
@@ -34,6 +36,8 @@ export const PersonInvolvementsModal: React.FC<PersonInvolvementsModalProps> = (
   const [localInvolvements, setLocalInvolvements] = useState<MemberInvolvement[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
+  useEscapeDismiss(isOpen, () => { if (!isSaving) onClose(); });
+
   useEffect(() => {
     if (member) {
       setLocalInvolvements(member.involvement || []);
@@ -44,15 +48,10 @@ export const PersonInvolvementsModal: React.FC<PersonInvolvementsModalProps> = (
   }, [member, isOpen]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSaving) onClose();
-    };
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     }
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'unset';
     };
   }, [isOpen, onClose, isSaving]);

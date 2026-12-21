@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect } from 'react';
 import { X, User, Shield, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
@@ -37,6 +39,8 @@ export const EditAdminAccountModal: React.FC<EditAdminAccountModalProps> = ({
       setRole((account.role === 'editor' ? 'editor' : 'admin'));
     }
   }, [account]);
+
+  useEscapeDismiss(isOpen && Boolean(account), onClose);
 
   if (!isOpen || !account) return null;
 

@@ -299,13 +299,13 @@ export function AdminGeneralInfoClient({ initialData }: AdminGeneralInfoClientPr
   };
 
   // Save Handlers per Tab
-  const handleSaveContact = () => {
+  const handleSaveContact = async () => {
     if (!contactForm) return;
-    saveContact(contactForm);
+    if (!await saveContact(contactForm)) return;
     initialContactRef.current = JSON.parse(JSON.stringify(contactForm));
   };
 
-  const handleSavePrivacy = () => {
+  const handleSavePrivacy = async () => {
     const payload: ModalData = {
       title: privacyForm.title,
       subtitle: privacyForm.subtitle,
@@ -316,11 +316,11 @@ export function AdminGeneralInfoClient({ initialData }: AdminGeneralInfoClientPr
         text: '',
       },
     };
-    savePrivacy(payload);
+    if (!await savePrivacy(payload)) return;
     initialPrivacyRef.current = JSON.parse(JSON.stringify(privacyForm));
   };
 
-  const handleSaveLegal = () => {
+  const handleSaveLegal = async () => {
     const payload: ModalData = {
       title: legalForm.title,
       subtitle: legalForm.subtitle,
@@ -331,11 +331,11 @@ export function AdminGeneralInfoClient({ initialData }: AdminGeneralInfoClientPr
         text: '',
       },
     };
-    saveLegal(payload);
+    if (!await saveLegal(payload)) return;
     initialLegalRef.current = JSON.parse(JSON.stringify(legalForm));
   };
 
-  const handleSaveCareer = () => {
+  const handleSaveCareer = async () => {
     const payload: CareerPrivacyData = {
       title: careerForm.title,
       subtitle: careerForm.subtitle,
@@ -345,11 +345,11 @@ export function AdminGeneralInfoClient({ initialData }: AdminGeneralInfoClientPr
       items: careerForm.bodyHtml ? [careerForm.bodyHtml] : [],
       closeLabel: 'Understood',
     };
-    saveCareerPrivacy(payload);
+    if (!await saveCareerPrivacy(payload)) return;
     initialCareerRef.current = JSON.parse(JSON.stringify(careerForm));
   };
 
-  const handleSavePartner = () => {
+  const handleSavePartner = async () => {
     const payload: PartnerConditionsData = {
       builder: {
         title: partnerForm.builder.title,
@@ -376,7 +376,7 @@ export function AdminGeneralInfoClient({ initialData }: AdminGeneralInfoClientPr
         items: partnerForm.supplier.bodyHtml ? [partnerForm.supplier.bodyHtml] : [],
       },
     };
-    savePartnerConditions(payload);
+    if (!await savePartnerConditions(payload)) return;
     initialPartnerRef.current = JSON.parse(JSON.stringify(partnerForm));
   };
 

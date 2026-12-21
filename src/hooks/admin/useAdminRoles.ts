@@ -259,8 +259,6 @@ export function useAdminRoles(initialData?: AdminRolesInitialData) {
 
   // CRUD for Project Roles
   const saveProjectRole = useCallback(async (projectRoleData: ProjectRole) => {
-    saveProjectRoleStorage(projectRoleData);
-
     const res = await saveProjectRoleAction(projectRoleData);
     if (!res.success) {
       toast.error(`Database error: ${res.error}`);
@@ -268,6 +266,7 @@ export function useAdminRoles(initialData?: AdminRolesInitialData) {
     }
 
     const saved = res.data || projectRoleData;
+    saveProjectRoleStorage(saved);
     setProjectRoles((prev) => {
       const idx = prev.findIndex((r) => r.id === saved.id);
       if (idx >= 0) {
@@ -296,8 +295,6 @@ export function useAdminRoles(initialData?: AdminRolesInitialData) {
 
   // CRUD for Roles
   const saveRole = useCallback(async (roleData: Role) => {
-    saveRoleStorage(roleData);
-
     const res = await saveRoleAction(roleData);
     if (!res.success) {
       toast.error(`Database error: ${res.error}`);
@@ -305,6 +302,7 @@ export function useAdminRoles(initialData?: AdminRolesInitialData) {
     }
 
     const saved = res.data || roleData;
+    saveRoleStorage(saved);
     setRoles((prev) => {
       const idx = prev.findIndex((r) => r.id === saved.id);
       if (idx >= 0) {

@@ -98,40 +98,28 @@ function isClient(): boolean {
   return typeof window !== 'undefined';
 }
 
+// Transient compatibility cache for synchronous selectors and development fixtures.
+// Durable data is saved through Supabase mutations in the admin hooks.
+const cache = new Map<string, string>();
 function getStored<T>(key: string, fallback: T): T {
-  if (!isClient()) return fallback;
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch (err) {
-    console.error(`Error reading ${key} from localStorage:`, err);
-    return fallback;
-  }
+  const value = isClient() ? cache.get(key) : undefined;
+  return value === undefined ? fallback : JSON.parse(value) as T;
 }
-
 function setStored<T>(key: string, value: T): void {
   if (!isClient()) return;
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (err: any) {
-    if (err?.name === 'QuotaExceededError' || err?.code === 22 || err?.number === -2147024882) {
-      console.warn(`[adminMockStorage] LocalStorage quota reached for key "${key}". Cleaning up stale cache.`);
-      try {
-        localStorage.removeItem(key);
-      } catch {}
-    } else {
-      console.warn(`[adminMockStorage] Warning writing ${key} to localStorage:`, err?.message || err);
-    }
-  }
+  // Existing fixture objects can contain React icon symbols/functions. Retain
+  // the selectors' JSON-data contract without trying to clone those objects.
+  const serialized = JSON.stringify(value);
+  if (serialized !== undefined) cache.set(key, serialized);
 }
 
 /**
- * Ensures initial mock data exists in localStorage
+ * Initializes transient development fixtures
  */
 export function initializeAdminStorage(): void {
   if (!isClient()) return;
 
-  if (!localStorage.getItem(STORAGE_KEYS.MEMBERS)) {
+  if (!cache.get(STORAGE_KEYS.MEMBERS)) {
     // Seed initial members with isDraft: false (except mark one as draft for demonstration)
     const seededMembers = MEMBERS_DATA.map((m, idx) => ({
       ...m,
@@ -140,7 +128,7 @@ export function initializeAdminStorage(): void {
     setStored(STORAGE_KEYS.MEMBERS, seededMembers);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.PROJECTS)) {
+  if (!cache.get(STORAGE_KEYS.PROJECTS)) {
     // Seed initial projects with isDraft: false (except mark one as draft for demonstration)
     const seededProjects = PROJECTS_DATA.map((p, idx) => ({
       ...p,
@@ -149,23 +137,23 @@ export function initializeAdminStorage(): void {
     setStored(STORAGE_KEYS.PROJECTS, seededProjects);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.ROLES)) {
+  if (!cache.get(STORAGE_KEYS.ROLES)) {
     setStored(STORAGE_KEYS.ROLES, INITIAL_ROLES_DATA);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.CONTACT)) {
+  if (!cache.get(STORAGE_KEYS.CONTACT)) {
     setStored(STORAGE_KEYS.CONTACT, CONTACT_INFO);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.PRIVACY)) {
+  if (!cache.get(STORAGE_KEYS.PRIVACY)) {
     setStored(STORAGE_KEYS.PRIVACY, privacyPolicyModalData.contents);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.LEGAL)) {
+  if (!cache.get(STORAGE_KEYS.LEGAL)) {
     setStored(STORAGE_KEYS.LEGAL, legalModalData.contents);
   }
 
-  if (!localStorage.getItem(STORAGE_KEYS.WRITEUPS)) {
+  if (!cache.get(STORAGE_KEYS.WRITEUPS)) {
     setStored(STORAGE_KEYS.WRITEUPS, DEFAULT_WRITEUPS);
   }
 }
@@ -510,7 +498,7 @@ export function setAdminSession(user: AdminUser | null): void {
 
 export function clearAdminSession(): void {
   if (!isClient()) return;
-  localStorage.removeItem(STORAGE_KEYS.AUTH);
+  cache.delete(STORAGE_KEYS.AUTH);
 }
 
 // ==========================================
@@ -779,19 +767,19 @@ export function getContractTypes(): ContractTypeItem[] {
 
 export function resetAdminStorageToDefaults(): void {
   if (!isClient()) return;
-  localStorage.removeItem(STORAGE_KEYS.MEMBERS);
-  localStorage.removeItem(STORAGE_KEYS.PROJECTS);
-  localStorage.removeItem(STORAGE_KEYS.ROLES);
-  localStorage.removeItem(STORAGE_KEYS.TRACKS);
-  localStorage.removeItem(STORAGE_KEYS.CATEGORIES);
-  localStorage.removeItem(STORAGE_KEYS.TYPOLOGIES);
-  localStorage.removeItem(STORAGE_KEYS.CONTRACT_TYPES);
-  localStorage.removeItem(STORAGE_KEYS.CONTACT);
-  localStorage.removeItem(STORAGE_KEYS.PRIVACY);
-  localStorage.removeItem(STORAGE_KEYS.CAREER_PRIVACY);
-  localStorage.removeItem(STORAGE_KEYS.PARTNER_CONDITIONS);
-  localStorage.removeItem(STORAGE_KEYS.LEGAL);
-  localStorage.removeItem(STORAGE_KEYS.WRITEUPS);
+  cache.delete(STORAGE_KEYS.MEMBERS);
+  cache.delete(STORAGE_KEYS.PROJECTS);
+  cache.delete(STORAGE_KEYS.ROLES);
+  cache.delete(STORAGE_KEYS.TRACKS);
+  cache.delete(STORAGE_KEYS.CATEGORIES);
+  cache.delete(STORAGE_KEYS.TYPOLOGIES);
+  cache.delete(STORAGE_KEYS.CONTRACT_TYPES);
+  cache.delete(STORAGE_KEYS.CONTACT);
+  cache.delete(STORAGE_KEYS.PRIVACY);
+  cache.delete(STORAGE_KEYS.CAREER_PRIVACY);
+  cache.delete(STORAGE_KEYS.PARTNER_CONDITIONS);
+  cache.delete(STORAGE_KEYS.LEGAL);
+  cache.delete(STORAGE_KEYS.WRITEUPS);
   initializeAdminStorage();
 }
 

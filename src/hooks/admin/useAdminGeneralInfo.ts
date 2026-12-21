@@ -93,62 +93,72 @@ export function useAdminGeneralInfo(initialData?: AdminGeneralInfoInitialData) {
         : [],
     };
 
-    setContactInfo(synchronizedData);
-    saveContactInfoStorage(synchronizedData);
     try {
       await saveSiteSettingToSupabase('contact_info', synchronizedData);
+      setContactInfo(synchronizedData);
+      saveContactInfoStorage(synchronizedData);
       toast.success('Contact info updated successfully');
+      return true;
     } catch (err: any) {
-      console.warn('Supabase save contact failed, fallback to local:', err);
-      toast.success('Contact info updated (saved locally)');
+      console.error('Supabase save failed:', err);
+      toast.error('Could not save changes. Please try again.');
+      return false;
     }
   }, []);
 
   const savePrivacy = useCallback(async (data: ModalData) => {
-    setPrivacyPolicy(data);
-    savePrivacyPolicyStorage(data);
     try {
       await saveSiteSettingToSupabase('privacy_policy', data);
+      setPrivacyPolicy(data);
+      savePrivacyPolicyStorage(data);
       toast.success('Privacy policy updated successfully');
+      return true;
     } catch (err: any) {
-      console.warn('Supabase save privacy failed, fallback to local:', err);
-      toast.success('Privacy policy updated (saved locally)');
+      console.error('Supabase save failed:', err);
+      toast.error('Could not save changes. Please try again.');
+      return false;
     }
   }, []);
 
   const saveCareerPrivacy = useCallback(async (data: CareerPrivacyData) => {
-    setCareerPrivacy(data);
-    saveCareerPrivacyStorage(data);
     try {
       await saveSiteSettingToSupabase('career_privacy', data);
+      setCareerPrivacy(data);
+      saveCareerPrivacyStorage(data);
       toast.success('Grow-With-Us privacy statement updated successfully');
+      return true;
     } catch (err: any) {
-      console.warn('Supabase save career privacy failed, fallback to local:', err);
-      toast.success('Grow-With-Us privacy statement updated (saved locally)');
+      console.error('Supabase save failed:', err);
+      toast.error('Could not save changes. Please try again.');
+      return false;
     }
   }, []);
 
   const savePartnerConditions = useCallback(async (data: PartnerConditionsData) => {
-    setPartnerConditions(data);
-    savePartnerConditionsStorage(data);
     try {
       await saveSiteSettingToSupabase('partner_conditions', data);
+      setPartnerConditions(data);
+      savePartnerConditionsStorage(data);
       toast.success('Partner General Conditions updated successfully');
+      return true;
     } catch (err: any) {
-      console.warn('Supabase save partner conditions failed, fallback to local:', err);
-      toast.success('Partner General Conditions updated (saved locally)');
+      console.error('Supabase save failed:', err);
+      toast.error('Could not save changes. Please try again.');
+      return false;
     }
   }, []);
 
   const saveLegal = useCallback(async (data: ModalData) => {
-    setLegalNotices(data);
-    saveLegalNoticesStorage(data);
     try {
       await saveSiteSettingToSupabase('legal_notices', data);
+      setLegalNotices(data);
+      saveLegalNoticesStorage(data);
       toast.success('Legal notices updated successfully');
+      return true;
     } catch (err: any) {
-      console.warn('Supabase save legal failed, fallback to local:', err);
-      toast.success('Legal notices updated (saved locally)');
+      console.error('Supabase save failed:', err);
+      toast.error('Could not save changes. Please try again.');
+      return false;
     }
   }, []);
 

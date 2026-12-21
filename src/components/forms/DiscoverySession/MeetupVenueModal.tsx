@@ -1,7 +1,7 @@
 import React from 'react';
 import { InfoModal } from '@/components/modals/InfoModal';
-import { FormFieldRenderer } from '@/components/forms/form-fields';
-import { DiscoverySessionFormData } from '@/lib/forms/discovery.schema';
+import { DiscoverySessionFormData, isVenueDetailsValid } from '@/lib/forms/discovery.schema';
+import { VenueDetailsFields } from './DiscoveryIntakeFields';
 
 interface Props {
   isOpen: boolean;
@@ -11,45 +11,8 @@ interface Props {
   handleChange: (name: string, value: any) => void;
 }
 
-export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode, formData, handleChange }) => {
-  return (
-    <InfoModal
-      isOpen={isOpen}
-      onClose={onClose}
-      isDarkMode={isDarkMode}
-      title="Venue Details"
-      subtitle="Meet-up Location"
-      closeLabel="Done"
-    >
-      <div className="flex flex-col gap-4 text-left">
-        <FormFieldRenderer
-          config={{
-            type: 'text',
-            name: 'venue',
-            label: 'Venue',
-            placeholder: 'Enter venue name or address',
-            required: true,
-          }}
-          value={formData.venue}
-          onChange={handleChange}
-          isDarkMode={isDarkMode}
-          theme="neutral"
-        />
-        
-        <FormFieldRenderer
-          config={{
-            type: 'text',
-            name: 'location',
-            label: 'Location',
-            placeholder: 'Paste Google Maps or location URL',
-            required: true,
-          }}
-          value={typeof formData.location === 'string' ? formData.location : ''}
-          onChange={handleChange}
-          isDarkMode={isDarkMode}
-          theme="neutral"
-        />
-      </div>
-    </InfoModal>
-  );
-};
+export const MeetupVenueModal: React.FC<Props> = ({ isOpen, onClose, isDarkMode, formData, handleChange }) => (
+  <InfoModal isOpen={isOpen} onClose={onClose} isDarkMode={isDarkMode} title="Venue Details" subtitle="Meet-up Location" closeLabel="Done" isCloseDisabled={!isVenueDetailsValid(formData)}>
+    <VenueDetailsFields isDarkMode={isDarkMode} formData={formData} handleChange={handleChange} />
+  </InfoModal>
+);

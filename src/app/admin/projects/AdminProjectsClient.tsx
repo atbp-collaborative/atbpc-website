@@ -5,6 +5,8 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
 import React, { useState, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import {
@@ -165,6 +167,8 @@ export function AdminProjectsClient({
     categories,
     typologies,
     contractTypes,
+    isLoadingReferences,
+    referenceError,
     searchTerm,
     setSearchTerm,
     statusFilter,
@@ -232,16 +236,22 @@ export function AdminProjectsClient({
       if (nums.length > 0) nextNum = Math.max(...nums) + 1;
     }
     const nextCode = `${curYear}${nextNum.toString().padStart(2, '0')}`;
+    const defaultCategory = categories.find((row) => row.id === 'Shelter') || categories[0];
+    const categoryTypologies = typologies.filter((row) => row.categoryId === defaultCategory?.id);
+    const defaultTypology = categoryTypologies.find((row) => row.id === 'multi-generational') || categoryTypologies[0];
+    const defaultContract = contractTypes.find((row) => row.id === 'comprehensive-design') || contractTypes[0];
 
     const newProj: Project = {
       ...EMPTY_PROJECT,
       id: crypto.randomUUID(),
       slug: '',
       projectCode: nextCode,
-      categoryId: 'Shelter',
-      mainCategory: 'Shelter',
-      typologyId: 'multi-generational',
-      contractTypeId: 'comprehensive-design',
+      categoryId: defaultCategory?.id || '',
+      mainCategory: defaultCategory?.name || '',
+      typologyId: defaultTypology?.id || '',
+      category: defaultTypology?.name || '',
+      subcategory: defaultTypology?.name || '',
+      contractTypeId: defaultContract?.id || '',
       isDraft: true,
       images: [],
       contributors: [],
@@ -257,10 +267,10 @@ export function AdminProjectsClient({
       (proj.specs?.area
         ? parseFloat(proj.specs.area.replace(/[^0-9.]/g, '')) || undefined
         : undefined);
-    const catId = normalizeCategoryId(proj.categoryId || proj.mainCategory);
-    const typId = normalizeTypologyId(proj.typologyId || proj.subcategory || proj.category);
-    const typName = getTypologyName(typId);
-    const contractId = normalizeContractTypeId(proj.contractTypeId || proj.specs?.scope);
+    const catId = proj.categoryId || normalizeCategoryId(proj.mainCategory);
+    const typId = proj.typologyId || normalizeTypologyId(proj.subcategory || proj.category);
+    const typName = typologies.find((row) => row.id === typId)?.name || getTypologyName(typId);
+    const contractId = proj.contractTypeId || normalizeContractTypeId(proj.specs?.scope);
     const readableSlug = proj.slug || (!isUuid(proj.id) ? proj.id : generateProjectSlug(proj.title, proj.year));
     const currentContributors = proj.contributors && proj.contributors.length > 0
       ? proj.contributors
@@ -336,20 +346,20 @@ export function AdminProjectsClient({
       formData.year
     );
 
-    const catId = normalizeCategoryId(formData.categoryId || formData.mainCategory);
-    const typId = normalizeTypologyId(formData.typologyId || formData.subcategory);
-    const typName = getTypologyName(typId);
+    const catId = formData.categoryId || '';
+    const typId = formData.typologyId || '';
+    const typName = typologies.find((row) => row.id === typId)?.name || getTypologyName(typId);
 
     const projectToSave: Project = {
       ...formData,
       id: effectiveId,
       slug: effectiveSlug,
       categoryId: catId,
-      mainCategory: catId,
+      mainCategory: categories.find((row) => row.id === catId)?.name || catId,
       typologyId: typId,
       category: typName,
       subcategory: typName,
-      contractTypeId: normalizeContractTypeId(formData.contractTypeId) || undefined,
+      contractTypeId: formData.contractTypeId || undefined,
       contributors: formData.contributors || [],
     };
 
@@ -413,6 +423,7 @@ export function AdminProjectsClient({
               <Button
                 type="filled"
                 onClick={handleSave}
+                disabled={isLoadingReferences || Boolean(referenceError)}
                 className="!py-2 !px-4 sm:!px-5 text-mini font-semibold"
               >
                 <Save size={14} className="mr-1.5 inline" /> Save Project
@@ -423,6 +434,11 @@ export function AdminProjectsClient({
 
         {/* Full-Page Form Body (Strictly non-modal) */}
         <form onSubmit={handleSave} className="p-4 sm:p-8 max-w-6xl w-full mx-auto space-y-8">
+          {(isLoadingReferences || referenceError) && (
+            <p role={referenceError ? 'alert' : 'status'} className="rounded-lg border p-4 text-caption">
+              {isLoadingReferences ? 'Loading project options…' : referenceError}
+            </p>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Primary Column (Left 2 cols) */}
             <div className="lg:col-span-2 space-y-6">
@@ -512,18 +528,18 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Category <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={normalizeCategoryId(formData.categoryId || formData.mainCategory)}
+                    <AdminSelect
+                      value={formData.categoryId || ''}
                       onChange={(e) => {
-                        const newCat = normalizeCategoryId(e.target.value);
+                        const newCat = e.target.value;
                         const typologiesForCat = typologies.filter((t) => t.categoryId === newCat);
                         const firstTypology = typologiesForCat[0];
-                        const newTypId = firstTypology ? firstTypology.id : 'tiny-living';
-                        const newTypName = firstTypology ? firstTypology.name : getTypologyName(newTypId);
+                        const newTypId = firstTypology?.id || '';
+                        const newTypName = firstTypology?.name || '';
                         setFormData((prev) => ({
                           ...prev,
                           categoryId: newCat,
-                          mainCategory: newCat,
+                          mainCategory: categories.find((row) => row.id === newCat)?.name || newCat,
                           typologyId: newTypId,
                           subcategory: newTypName,
                           category: newTypName,
@@ -537,17 +553,17 @@ export function AdminProjectsClient({
                           {cat.name} ({cat.tagline})
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Typology (Cascading) <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={normalizeTypologyId(formData.typologyId || formData.subcategory)}
+                    <AdminSelect
+                      value={formData.typologyId || ''}
                       onChange={(e) => {
-                        const typId = normalizeTypologyId(e.target.value);
+                        const typId = e.target.value;
                         const found = typologies.find((t) => t.id === typId);
                         const typName = found ? found.name : getTypologyName(typId);
                         setFormData((prev) => ({
@@ -561,13 +577,13 @@ export function AdminProjectsClient({
                     >
                       <option value="">[ Select Project Typology ]</option>
                       {typologies
-                        .filter((t) => t.categoryId === normalizeCategoryId(formData.categoryId || formData.mainCategory))
+                        .filter((t) => t.categoryId === formData.categoryId)
                         .map((typ) => (
                           <option key={typ.id} value={typ.id}>
                             {typ.name}
                           </option>
                         ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   {/* Contract Type / Scope of Services */}
@@ -575,7 +591,7 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Contract Type <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.contractTypeId || ''}
                       onChange={(e) => {
                         const cId = e.target.value;
@@ -597,7 +613,7 @@ export function AdminProjectsClient({
                           {c.name} — {c.contractModel} ({c.code})
                         </option>
                       ))}
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
@@ -634,7 +650,7 @@ export function AdminProjectsClient({
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Client Demographic <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.clientType}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -648,14 +664,14 @@ export function AdminProjectsClient({
                       <option value="Mid-Income">Mid Income</option>
                       <option value="Mid-High-Income">Mid-High Income</option>
                       <option value="High-Income">High Income</option>
-                    </select>
+                    </AdminSelect>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
                     <label className="text-micro font-semibold uppercase tracking-wider block opacity-80">
                       Project Phase <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <AdminSelect
                       value={formData.status}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -669,7 +685,7 @@ export function AdminProjectsClient({
                       <option value="schematics">Schematics</option>
                       <option value="ongoing">Ongoing</option>
                       <option value="completed">Completed</option>
-                    </select>
+                    </AdminSelect>
                   </div>
                 </div>
               </div>
@@ -884,8 +900,12 @@ export function AdminProjectsClient({
                   emptyFallbackSrc={PROJECT_PLACEHOLDER_IMAGE}
                   folder="projects"
                   onUploaded={pendingImages.track}
-                  onChange={(imgs) =>
-                    setFormData((prev) => ({ ...prev, images: imgs }))
+                  onChange={(images, orientations) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      images,
+                      imageOrientations: { ...prev.imageOrientations, ...orientations },
+                    }))
                   }
                 />
               </div>
@@ -938,6 +958,7 @@ export function AdminProjectsClient({
                     <Button
                       type="filled"
                       onClick={handleSave}
+                      disabled={isLoadingReferences || Boolean(referenceError)}
                       fullWidth
                       className="!py-2.5 text-mini font-semibold"
                     >
@@ -1009,7 +1030,7 @@ export function AdminProjectsClient({
                 </Button>
               </>
             )}
-            {!isEditor && (
+            {!isEditor && filteredProjects.length > 0 && (
               <Button type="filled" onClick={startCreate} className="!py-2 !px-4 text-mini font-semibold">
                 <Plus size={14} className="mr-1 inline" /> Add Project
               </Button>
@@ -1147,7 +1168,8 @@ export function AdminProjectsClient({
               <span className="text-micro font-mono uppercase tracking-wider opacity-60 mr-1">
                 Typology:
               </span>
-              <select
+              <AdminSelect
+                containerClassName="w-auto"
                 value={typologyFilter}
                 onChange={(e) => setTypologyFilter(e.target.value)}
                 className={`text-mini px-3 py-1.5 rounded-lg border outline-none cursor-pointer transition-colors ${
@@ -1162,7 +1184,7 @@ export function AdminProjectsClient({
                     {t}
                   </option>
                 ))}
-              </select>
+              </AdminSelect>
             </div>
           </div>
         </div>
@@ -1367,7 +1389,7 @@ export function AdminProjectsClient({
             <FolderKanban size={32} className="mx-auto opacity-30 text-space-sparkle" />
             <p className="text-caption opacity-60">No projects found matching current criteria.</p>
             {!isEditor && (
-            <Button type="filled" onClick={startCreate} className="!py-1.5 !px-4 text-mini">
+            <Button type="filled" onClick={startCreate} className="mx-auto !py-1.5 !px-4 text-mini">
               Add New Project
             </Button>
           )}

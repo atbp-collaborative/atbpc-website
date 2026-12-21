@@ -26,11 +26,11 @@ export function ProjectCarouselSkeleton() {
         </div>
 
         {/* Carousel Cards Placeholder */}
-        <div className="relative w-full flex-1 min-h-0 flex flex-col md:flex-row gap-[2px] items-stretch py-1 overflow-hidden">
+        <div className="relative w-full flex-1 min-h-0 flex flex-col md:flex-row gap-[2px] items-stretch tablet-portrait:flex-col! py-1 overflow-hidden">
           {[1, 2, 3, 4].map((idx) => (
             <div
               key={idx}
-              className="flex-shrink-0 w-full md:w-1/3 lg:w-1/4 aspect-[3/2] 3xl:aspect-[9/16] 3xl:max-h-[85vh] overflow-hidden rounded-none border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 flex flex-col justify-end p-4 sm:p-5"
+              className="flex-shrink-0 w-full md:w-1/3 lg:w-1/4 tablet-portrait:w-full! aspect-[3/2] 3xl:aspect-[9/16] 3xl:max-h-[85vh] overflow-hidden rounded-none border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 flex flex-col justify-end p-4 sm:p-5"
             >
               <Skeleton className="w-3/4 h-5 mb-2" />
               <Skeleton className="w-1/2 h-3" />

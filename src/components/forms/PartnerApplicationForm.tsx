@@ -1,7 +1,10 @@
 'use client';
 
+import { SubmissionSuccess } from './SubmissionSuccess';
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { CheckCircle, Shield, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { InfoModal } from '@/components/modals/InfoModal';
@@ -12,7 +15,7 @@ import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButt
 import { MultiAddressModal } from '@/components/modals/MultiAddressModal';
 import { MultiEmailModal } from '@/components/modals/MultiEmailModal';
 import { MultiContactModal } from '@/components/modals/MultiContactModal';
-import { MultiRegistrationModal } from '@/components/modals/MultiRegistrationModal';
+import { CentralizedDocumentsModal } from '@/components/modals/CentralizedDocumentsModal';
 import { SocialMediaModal } from '@/components/modals/SocialMediaModal';
 import {
   getPartnerFormFields,
@@ -24,8 +27,13 @@ import {
   isPartnerContactValid,
   isPartnerDocumentsValid,
   isPartnerSocialValid,
+  isPartnerFormDataValid,
+  getPartnerDocumentFields,
 } from '@/lib/forms/partner.schema';
+import { hasDocumentFile, isFolderName } from '@/lib/forms/documents';
 import { useFormViewport } from '@/hooks/useFormViewport';
+import { saveIntakeRecord } from '@/lib/admin/intake-client';
+import { isHttpUrl, isUrlOrHandle } from '@/lib/forms/inputValidation';
 
 export interface PartnerApplicationFormProps {
   variant: PartnerFormVariant;
@@ -53,11 +61,12 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   conditionsContent,
 }) => {
   const { isDarkMode } = useTheme();
+  const formId = `partner-application-${variant}`;
 
   const [formData, setFormData] = useState<PartnerFormData>(PARTNER_FORM_INITIAL_DATA);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [showConditionsModal, setShowConditionsModal] = useState(false);
   const [conditionsAcknowledged, setConditionsAcknowledged] = useState(false);
   const [isModalCheckboxChecked, setIsModalCheckboxChecked] = useState(false);
@@ -110,40 +119,41 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
   const validContactsCount = formData.contacts.filter(isPartnerContactValid).length;
   const areContactsValid = formData.contacts.length > 0 && formData.contacts.every(isPartnerContactValid);
 
-  const isDocumentsAccomplished = isPartnerDocumentsValid(formData, variant);
+  const isDocumentsAccomplished = variant === 'consultant'
+    ? isPartnerDocumentsValid(formData, variant)
+    : ['secRegistration', 'birRegistration', 'dtiRegistration', 'philgepsRegistration'].some(name =>
+      formData.documentDelivery.mode === 'link' ? isFolderName(formData.documentDelivery.folderNames[name]) :
+        hasDocumentFile(formData[name as keyof PartnerFormData] as File | null));
+  const isCatalogComplete = variant === 'supplier' && isPartnerDocumentsValid(formData, variant);
   const isSocialAccomplished = isPartnerSocialValid(formData);
 
-  const isFormValid = Boolean(
-    formData.companyName?.trim() &&
-    formData.firstName?.trim() &&
-    formData.pseudonym?.trim() &&
-    formData.lastName?.trim() &&
-    formData.pronoun?.trim() &&
-    formData.message?.trim() &&
-    areAddressesValid &&
-    areEmailsValid &&
-    areContactsValid &&
-    isDocumentsAccomplished &&
-    isSocialAccomplished &&
-    (variant !== 'supplier' || (formData.category?.trim() && formData.catalog)) &&
-    (variant !== 'builder' || (formData.specialty?.trim() && formData.licenseLink?.trim())) &&
-    (variant !== 'consultant' || formData.specialty?.trim())
-  );
+  const isFormValid = isPartnerFormDataValid(formData, variant) &&
+    isUrlOrHandle(formData.facebook) && isUrlOrHandle(formData.instagram) &&
+    (!formData.websiteLink.trim() || isHttpUrl(formData.websiteLink));
 
   const canSubmit = isFormValid && conditionsAcknowledged;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      await saveIntakeRecord('partnership', { ...formData, variant });
+      resetForm();
+      setSubmitted(true);
+      toast.success('Application Submitted!', { icon: <CheckCircle size={18} /> });
+    } catch (error) {
+      console.error('Could not submit partner application', error);
+      toast.error(error instanceof Error ? error.message : 'Could not submit this application. Please try again.');
+    } finally {
       setIsSubmitting(false);
-      setIsSubmitted(true);
-    }, 1200);
+    }
   };
 
   const resetForm = () => {
     setFormData(PARTNER_FORM_INITIAL_DATA);
-    setIsSubmitted(false);
+    setConditionsAcknowledged(false);
+    setIsModalCheckboxChecked(false);
   };
 
   const inputBorderClass = isDarkMode
@@ -163,16 +173,16 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
           } ${isTop ? 'text-[1.75vw] lg:text-caption whitespace-nowrap truncate' : 'text-caption'}`}
         >
           <span className={!conditionsAcknowledged ? 'animate-text-glow-pulse text-space-sparkle font-semibold' : ''}>
-            General Conditions
+            General Conditions *
           </span>
         </button>
       </div>
       <div className="relative min-w-0">
         <button
           type="submit"
+          form={isTop ? formId : undefined}
           disabled={isSubmitting || !canSubmit}
-          title={!conditionsAcknowledged ? 'Acknowledge the General Conditions to continue' : !isFormValid ? 'Fill in all required fields to continue' : undefined}
-          className={`relative z-10 w-full py-2 px-4 rounded-xl border font-medium transition-all hover:opacity-80 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50 ${inputBorderClass} !bg-space-sparkle !text-bright-gray border-none ${isTop ? 'text-[1.75vw] lg:text-caption whitespace-nowrap truncate' : 'text-caption'}`}
+          className={`w-full min-w-0 rounded-xl py-2 px-4 bg-space-sparkle text-bright-gray text-caption font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isTop ? '!text-[1.75vw] lg:!text-caption whitespace-nowrap truncate' : ''}`}
         >
           {isSubmitting ? 'Submitting...' : 'Submit Application'}
         </button>
@@ -182,9 +192,11 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
 
   const documentsButtonLabel = variant === 'supplier' ? 'Registrations' : 'Add Documents';
 
+  if (submitted) return <SubmissionSuccess title={successTitle} message={successMessage} />;
+
   return (
     <div
-      className="w-full max-w-7xl h-full max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
+      className="w-full h-full max-h-[calc(100vh-80px)] mx-auto overflow-hidden flex flex-col py-3 select-none"
     >
       <div className="mb-3 shrink-0 flex flex-col md:flex-row md:justify-between md:items-start gap-4 px-4 sm:px-8">
         <div>
@@ -195,25 +207,26 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             {subtitle}
           </p>
         </div>
-        {isHeightConstrained && !isSubmitted && (
-          <div className="hidden md:block w-full md:w-[45%] shrink-0">
+        {isHeightConstrained && (
+          <div className="hidden md:block lg:hidden w-full md:w-[45%] shrink-0">
             <ActionButtons isTop />
           </div>
         )}
       </div>
 
       <AnimatePresence mode="wait">
-        {!isSubmitted ? (
           <motion.form
             key="application-form"
+            id={formId}
             onSubmit={handleSubmit}
+            noValidate
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
-            className="w-full flex-1 flex flex-col lg:flex-row gap-6 min-h-0 overflow-y-auto no-scrollbar lg:overflow-hidden px-4 sm:px-8 pb-2"
+            className="w-full flex-1 flex flex-col lg:grid lg:grid-cols-2 lg:auto-rows-[minmax(min-content,1fr)] gap-6 min-h-0 overflow-y-auto no-scrollbar px-4 sm:px-8 pb-2"
           >
             {/* LEFT COLUMN */}
-            <div className={`w-full lg:w-1/2 flex flex-col ${variant === 'supplier' ? 'gap-3' : 'gap-2.5'} justify-between lg:h-full lg:overflow-hidden`}>
+            <div className={`w-full min-w-0 flex flex-col ${variant === 'supplier' ? 'gap-3' : 'gap-2.5'} justify-start`}>
               <div className="border border-space-sparkle bg-transparent p-4 rounded-xl flex flex-col justify-center text-left text-caption font-medium min-h-[90px]">
                 <span className="font-bold mb-1">Reminders:</span>
                 <ul className="list-disc pl-4 space-y-0.5">
@@ -250,8 +263,8 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
             </div>
 
             {/* RIGHT COLUMN */}
-            <div className="w-full lg:w-1/2 flex flex-col gap-2.5 justify-between lg:h-full lg:overflow-y-auto no-scrollbar lg:pr-2">
-              <div className="flex flex-col gap-2.5 justify-between flex-1">
+            <div className="w-full min-w-0 flex flex-col gap-2.5 lg:pr-2">
+              <div className="flex flex-col gap-2.5">
                 {fields.rightColumnRowsTop.map((row, idx) => (
                   <div key={idx} className={row.length > 1 ? 'grid grid-cols-1 sm:grid-cols-4 gap-3' : ''}>
                     {row.map((field) => (
@@ -266,10 +279,10 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                   </div>
                 ))}
 
-                <div className="flex flex-col gap-2.5 justify-between flex-1">
+                <div className="flex flex-col gap-2.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <MultiEntryButton 
-                      fieldLabel="Address"
+                      fieldLabel="Address *"
                       label="Add Address/es" 
                       count={validAddressesCount}
                       showCheck={areAddressesValid}
@@ -277,7 +290,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       isDarkMode={isDarkMode} 
                     />
                     <MultiEntryButton 
-                      fieldLabel="Email"
+                      fieldLabel="Email *"
                       label="Add Email/s" 
                       count={validEmailsCount}
                       showCheck={areEmailsValid}
@@ -291,7 +304,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton 
-                            fieldLabel="Contact Numbers"
+                            fieldLabel="Contact Numbers *"
                             label="Add Contact Number/s" 
                             count={validContactsCount}
                             showCheck={areContactsValid}
@@ -301,7 +314,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         </div>
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton
-                            fieldLabel="Documents"
+                            fieldLabel={variant === 'consultant' ? 'Documents *' : 'Documents'}
                             label={documentsButtonLabel}
                             count={0}
                             showCheck={isDocumentsAccomplished}
@@ -314,7 +327,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         {variant === 'builder' ? (
                           <>
                             <FormFieldRenderer
-                              config={{ type: 'text', name: 'licenseLink', label: 'PCAB License', badge: '!' }}
+                              config={{ type: 'text', name: 'licenseLink', label: 'PCAB License', required: true }}
                               value={formData.licenseLink}
                               onChange={handleFieldChange}
                               isDarkMode={isDarkMode}
@@ -347,7 +360,7 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="flex flex-col justify-end">
                           <MultiEntryButton 
-                            fieldLabel="Contact Numbers"
+                            fieldLabel="Contact Numbers *"
                             label="Add Contact Number/s" 
                             count={validContactsCount}
                             showCheck={areContactsValid}
@@ -367,10 +380,12 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                         </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <FormFieldRenderer
-                          config={{ type: 'file', name: 'catalog', label: 'Catalog', badge: '!', typeHint: '(PDF Only)', variant: 'compact' }}
-                          value={formData.catalog}
-                          onChange={handleFieldChange}
+                        <MultiEntryButton
+                          fieldLabel="Catalog *"
+                          label="Add Catalog"
+                          count={0}
+                          showCheck={isCatalogComplete}
+                          onClick={() => setShowRegistrationsModal(true)}
                           isDarkMode={isDarkMode}
                         />
                         <MultiEntryButton 
@@ -387,36 +402,16 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
                 </div>
               </div>
 
-              <div className={`mt-2 md:mt-0 pt-2 md:pt-1 ${isHeightConstrained ? 'md:hidden' : ''}`}>
+              <div className={`mt-2 md:mt-0 lg:mt-auto pt-2 md:pt-1 shrink-0 ${isHeightConstrained ? 'md:hidden lg:block' : ''}`}>
                 <ActionButtons />
               </div>
             </div>
           </motion.form>
-        ) : (
-          <motion.div
-            key="success-card"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            className={`my-auto p-8 rounded-2xl border text-center space-y-4 max-w-md mx-auto ${inputBorderClass}`}
-          >
-            <CheckCircle size={40} className="mx-auto text-space-sparkle animate-bounce" />
-            <h2 className="text-h2 font-bold tracking-tight">{successTitle}</h2>
-            <p className="text-caption opacity-80 leading-relaxed">
-              {successMessage}
-            </p>
-            <button
-              onClick={resetForm}
-              className={`py-2 px-6 rounded-xl border text-caption font-semibold cursor-pointer ${inputBorderClass}`}
-            >
-              {submitAnotherLabel}
-            </button>
-          </motion.div>
-        )}
       </AnimatePresence>
 
       <InfoModal
         isOpen={showConditionsModal}
+        hideIcon
         onClose={() => setShowConditionsModal(false)}
         onConfirm={() => {
           setConditionsAcknowledged(true);
@@ -462,19 +457,33 @@ export const PartnerApplicationForm: React.FC<PartnerApplicationFormProps> = ({
         isDarkMode={isDarkMode}
       />
 
-      <MultiRegistrationModal
+      <CentralizedDocumentsModal
         isOpen={showRegistrationsModal}
         onClose={() => setShowRegistrationsModal(false)}
-        variant={variant}
-        initialRegistrations={{
+        title={variant === 'consultant' ? 'Documents & Licenses' : variant === 'builder' ? 'Documents' : 'Business Registrations'}
+        fields={getPartnerDocumentFields(variant)}
+        minimumDocuments={variant === 'consultant' ? 3 : 1}
+        requireAnyOf={variant === 'consultant' ? ['prcLicense', 'ptrLicense'] : []}
+        saveLabel={variant === 'supplier' ? 'Save Registrations' : 'Save Documents'}
+        initialValue={{ delivery: formData.documentDelivery, files: {
           secRegistration: formData.secRegistration,
           birRegistration: formData.birRegistration,
           dtiRegistration: formData.dtiRegistration,
           philgepsRegistration: formData.philgepsRegistration,
           prcLicense: formData.prcLicense,
           ptrLicense: formData.ptrLicense,
-        }}
-        onSave={(regs: any) => setFormData(prev => ({ ...prev, ...regs }))}
+          catalog: formData.catalog,
+        } }}
+        onSave={({ delivery, files }) => setFormData(prev => ({ ...prev,
+          documentDelivery: delivery,
+          secRegistration: files.secRegistration as File || null,
+          birRegistration: files.birRegistration as File || null,
+          dtiRegistration: files.dtiRegistration as File || null,
+          philgepsRegistration: files.philgepsRegistration as File || null,
+          prcLicense: files.prcLicense as File || null,
+          ptrLicense: files.ptrLicense as File || null,
+          catalog: files.catalog as File || null,
+        }))}
         isDarkMode={isDarkMode}
       />
 

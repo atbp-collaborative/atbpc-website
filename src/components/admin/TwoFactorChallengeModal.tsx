@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
@@ -44,6 +46,8 @@ export const TwoFactorChallengeModal: React.FC<TwoFactorChallengeModalProps> = (
       return () => clearTimeout(timer);
     }
   }, [isOpen]);
+
+  useEscapeDismiss(isOpen, onCancel);
 
   if (!isOpen) return null;
 

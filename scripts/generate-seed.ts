@@ -32,6 +32,11 @@ lines.push(`-- people, credentials, projects, media, contributors, and site sett
 lines.push(`-- ==============================================================================`);
 lines.push(``);
 
+lines.push(`-- Include the orientation upgrade when seeding an existing schema.`);
+lines.push(`ALTER TABLE public.project_media ADD COLUMN IF NOT EXISTS orientation TEXT`);
+lines.push(`    CHECK (orientation IS NULL OR (media_type = 'image' AND orientation IN ('portrait', 'landscape')));`);
+lines.push(``);
+
 // 1. TRACKS
 lines.push(`-- 1. TRACKS`);
 lines.push(`INSERT INTO public.tracks (id, code, name, track_type, required_hours, governing_body, description, sort_order) VALUES`);
@@ -303,15 +308,15 @@ const mediaRows: string[] = [];
 PROJECTS_DATA.forEach(p => {
   if (p.images && p.images.length > 0) {
     p.images.forEach((imgUrl, mIdx) => {
-      mediaRows.push(`(${escapeSql(p.id)}, 'image', ${escapeSql(imgUrl)}, ${escapeSql(`${p.title} - View ${mIdx + 1}`)}, ${mIdx === 0 ? 'TRUE' : 'FALSE'}, ${mIdx * 10})`);
+      mediaRows.push(`(${escapeSql(p.id)}, 'image', ${escapeSql(imgUrl)}, ${escapeSql(`${p.title} - View ${mIdx + 1}`)}, ${mIdx === 0 ? 'TRUE' : 'FALSE'}, ${mIdx * 10}, ${escapeSql(p.imageOrientations?.[imgUrl])})`);
     });
   }
   if (p.video) {
-    mediaRows.push(`(${escapeSql(p.id)}, 'video', ${escapeSql(p.video)}, ${escapeSql(`${p.title} - Video Tour`)}, FALSE, 999)`);
+    mediaRows.push(`(${escapeSql(p.id)}, 'video', ${escapeSql(p.video)}, ${escapeSql(`${p.title} - Video Tour`)}, FALSE, 999, NULL)`);
   }
 });
 if (mediaRows.length > 0) {
-  lines.push(`INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order) VALUES`);
+  lines.push(`INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order, orientation) VALUES`);
   lines.push(mediaRows.join(',\n') + ';');
 }
 lines.push(``);

@@ -14,6 +14,8 @@ type AddressFieldProps = {
   dense?: boolean;
   variant?: 'full' | 'city-region-only';
   columns?: 1 | 2;
+  required?: boolean;
+  requireAllFields?: boolean;
 } & FieldRenderProps<PhAddress>;
 
 /**
@@ -30,6 +32,8 @@ export const AddressField: React.FC<AddressFieldProps> = ({
   dense = false,
   variant = 'full',
   columns = 2,
+  required = false,
+  requireAllFields = false,
 }) => {
   const styles = getFieldThemeStyles(theme, isDarkMode);
 
@@ -97,8 +101,8 @@ export const AddressField: React.FC<AddressFieldProps> = ({
 
       <div className={`grid grid-cols-1 ${columns === 2 ? 'md:grid-cols-2' : ''} gap-3`}>
         {variant === 'full' && (
-          <div className="order-1 md:order-1">
-            <span className={styles.label}>Country</span>
+          <div className="order-1">
+            <span className={styles.label}>Country{required ? ' *' : ''}</span>
             <SelectField
               name="country"
               label=""
@@ -109,12 +113,13 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               dense={dense}
+              required={required}
             />
           </div>
         )}
 
-        <div className={variant === 'full' ? 'order-2 md:order-3' : 'order-1 md:order-1'}>
-          <span className={styles.label}>Region</span>
+        <div className={variant === 'full' ? 'order-2' : 'order-1'}>
+          <span className={styles.label}>Region{(required && isPH) || requireAllFields ? ' *' : ''}</span>
           {isPH ? (
             <SelectField
               name="regionCode"
@@ -126,6 +131,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               dense={dense}
+              required={required}
             />
           ) : (
             <TextField
@@ -136,12 +142,13 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               placeholder="-"
+              required={requireAllFields}
             />
           )}
         </div>
 
-        <div className={variant === 'full' ? 'order-3 md:order-5' : 'order-2 md:order-2'}>
-          <span className={styles.label}>{isPH ? 'Province' : 'Province / State / Prefecture'}</span>
+        <div className={variant === 'full' ? 'order-3' : 'order-2'}>
+          <span className={styles.label}>{isPH ? `Province${required ? ' *' : ''}` : `Province / State / Prefecture${requireAllFields ? ' *' : ''}`}</span>
           {isPH ? (
             <SelectField
               name="provinceCode"
@@ -154,6 +161,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               theme={theme}
               disabled={!value.regionCode}
               dense={dense}
+              required={required}
             />
           ) : (
             <TextField
@@ -164,12 +172,13 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               placeholder="-"
+              required={requireAllFields}
             />
           )}
         </div>
 
-        <div className={variant === 'full' ? 'order-4 md:order-2' : 'order-3 md:order-3 md:col-span-2'}>
-          <span className={styles.label}>City / Municipality</span>
+        <div className={variant === 'full' ? 'order-4' : 'order-3 md:col-span-2'}>
+          <span className={styles.label}>City / Municipality{required ? ' *' : ''}</span>
           {isPH ? (
             <SelectField
               name="cityCode"
@@ -182,6 +191,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               theme={theme}
               disabled={!value.regionCode || (provinces.length > 0 && !value.provinceCode)}
               dense={dense}
+              required={required}
             />
           ) : (
             <TextField
@@ -192,13 +202,14 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               placeholder="-"
+              required={required || requireAllFields}
             />
           )}
         </div>
 
         {variant === 'full' && (
-          <div className="order-5 md:order-4">
-            <span className={styles.label}>{isPH ? 'Barangay' : 'District / County / Borough'}</span>
+          <div className="order-5">
+            <span className={styles.label}>{isPH ? `Barangay${requireAllFields ? ' *' : ''}` : `District / County / Borough${requireAllFields ? ' *' : ''}`}</span>
             {isPH ? (
               <SelectField
                 name="barangayCode"
@@ -211,6 +222,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({
                 theme={theme}
                 disabled={!value.cityCode}
                 dense={dense}
+                required={requireAllFields}
               />
             ) : (
               <TextField
@@ -221,14 +233,15 @@ export const AddressField: React.FC<AddressFieldProps> = ({
                 isDarkMode={isDarkMode}
                 theme={theme}
                 placeholder="-"
+                required={requireAllFields}
               />
             )}
           </div>
         )}
 
         {variant === 'full' && (
-          <div className="order-6 md:order-6">
-            <span className={styles.label}>Phase/Blk/Lot/Unit/Subdivision</span>
+          <div className="order-6">
+            <span className={styles.label}>Phase/Blk/Lot/Unit/Subdivision{requireAllFields ? ' *' : ''}</span>
             <TextField
               name="addressLine"
               label=""
@@ -237,6 +250,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({
               isDarkMode={isDarkMode}
               theme={theme}
               placeholder="-"
+              required={requireAllFields}
             />
           </div>
         )}

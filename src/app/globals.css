@@ -3,6 +3,25 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Match DESKTOP_NAV_QUERY when closing the drawer on resize. */
+@custom-variant desktop-nav {
+  @media (min-width: 1367px), (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
+@custom-variant tablet-portrait {
+  @media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
+    @slot;
+  }
+}
+
+@custom-variant people-row {
+  @media (min-width: 768px) and (orientation: landscape), (min-width: 1025px) {
+    @slot;
+  }
+}
+
 :root {
   --space-sparkle-color: #634746; /* Light mode: Rose */
   --scrollbar-thumb: #634746;
@@ -155,6 +174,20 @@ html {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+.admin-sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.admin-sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.admin-sidebar-scrollbar::-webkit-scrollbar-thumb {
+  border-width: 1px;
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */

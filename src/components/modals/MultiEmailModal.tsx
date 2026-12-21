@@ -7,6 +7,7 @@ import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerEmail, isPartnerEmailValid } from '@/lib/forms/partner.schema';
 import { TextField } from '@/components/forms/form-fields';
+import { hasMinText } from '@/lib/forms/inputValidation';
 
 interface MultiEmailModalProps {
   isOpen: boolean;
@@ -64,7 +65,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
     onClose();
   };
 
-  const isSaveDisabled = emails.length === 0 || emails.some(e => !isPartnerEmailValid(e));
+  const isSaveDisabled = emails.length === 0 || emails.some(e => !isPartnerEmailValid(e) || !hasMinText(e.description));
 
   return (
     <AnimatePresence>
@@ -108,6 +109,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
                       name={`email-${idx}`}
                       type="email"
                       label="Email Address"
+                      required
                       value={emailObj.email}
                       placeholder="e.g. name@domain.com"
                       onChange={(_, val) => handleUpdate(idx, { email: val })}
@@ -122,6 +124,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
                       onChange={(_, val) => handleUpdate(idx, { description: val })}
                       isDarkMode={isDarkMode}
                       theme="neutral"
+                      required
                     />
                   </div>
                   {emails.length > 1 && (
@@ -150,7 +153,7 @@ export const MultiEmailModal: React.FC<MultiEmailModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

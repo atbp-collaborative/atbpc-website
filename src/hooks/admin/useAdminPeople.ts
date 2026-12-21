@@ -8,10 +8,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Member, MemberCategory, Track } from '@/types';
 import {
-  getMembers as getMembersFromDataService,
-} from '@/services/dummy-data.service';
-import {
-  getMembers as getMembersStorage,
   getTracks,
   saveMember as saveMemberStorage,
   deleteMember as deleteMemberStorage,
@@ -47,24 +43,14 @@ export function useAdminPeople(initialMembers?: Member[]) {
   const refresh = useCallback(async () => {
     setIsLoading(true);
     try {
-      const dbPeople = await fetchAdminPeopleAction();
-      const data = dbPeople.length > 0 ? dbPeople : await getMembersFromDataService(true);
+      const data = await fetchAdminPeopleAction();
       const sortedData = [...data].sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
       initialOrderRef.current = sortedData.map((m) => m.id);
       setMembers(sortedData);
 
-      // Check if user created any local members before live Supabase sync
-      const local = getMembersStorage();
-      for (const m of local) {
-        if (!data.some((dbM) => dbM.id === m.id || dbM.name.toLowerCase() === m.name.toLowerCase())) {
-          console.log(`[useAdminPeople] Syncing local member "${m.name}" to Supabase...`);
-          await savePersonAction(m);
-        }
-      }
     } catch (err) {
-      console.warn('Failed to fetch people from Supabase, falling back to local storage:', err);
-      const data = getMembersStorage();
-      setMembers(data);
+      console.error('Failed to fetch people from Supabase:', err);
+      toast.error('Unable to load people. Please try again.');
     } finally {
       setIsLoading(false);
     }

@@ -4,6 +4,31 @@
 -- people, credentials, projects, media, contributors, and site settings.
 -- ==============================================================================
 
+-- Include the orientation upgrade when seeding an existing schema.
+-- Unknown image dimensions remain NULL until classified during upload/loading.
+ALTER TABLE public.project_media ADD COLUMN IF NOT EXISTS orientation TEXT
+    CHECK (orientation IS NULL OR (media_type = 'image' AND orientation IN ('portrait', 'landscape')));
+
+-- Backfill existing records for the twelve bundled project images only.
+UPDATE public.project_media m
+SET orientation = s.orientation
+FROM (VALUES
+  ('urban-living-1/urban-living-1-1.jpg', 'landscape'),
+  ('urban-living-1/urban-living-1-2.jpg', 'landscape'),
+  ('urban-living-1/urban-living-1-3.jpg', 'landscape'),
+  ('urban-living-1/urban-living-1-5.jpg', 'landscape'),
+  ('urban-living-2/urban-living-2-1.jpg', 'landscape'),
+  ('urban-living-2/urban-living-2-3.jpg', 'portrait'),
+  ('tiny-living-3/tiny-living-3-1.jpg', 'landscape'),
+  ('tiny-living-3/tiny-living-3-3.jpg', 'landscape'),
+  ('tiny-living-4/tiny-living-4-2.jpg', 'landscape'),
+  ('tiny-living-4/tiny-living-4-6.jpg', 'landscape'),
+  ('tiny-living-5/tiny-living-5-2.jpg', 'landscape'),
+  ('Vacation%20Homes-6/Vacation%20Homes-6-2.jpg', 'landscape')
+) AS s(path, orientation)
+WHERE m.orientation IS NULL AND m.media_type = 'image'
+  AND split_part(m.url, '/storage/v1/object/public/portfolio-media/projects/', 2) = s.path;
+
 -- 1. TRACKS
 INSERT INTO public.tracks (id, code, name, track_type, required_hours, governing_body, description, sort_order) VALUES
 ('PROF', 'PROF', 'Professional Practice', 'professional', NULL, 'PRC / BOA / Internal', 'Full-time licensed and experienced studio professionals directing design, engineering, and construction.', 10),
@@ -596,8 +621,11 @@ VALUES
 ('shared-spaces-41', 'image', 'https://kobptyhaxwpgujipwvbk.supabase.co/storage/v1/object/public/portfolio-media/projects/urban-living-1/urban-living-1-1.jpg', 'Shared Spaces Project 2 - View 8', FALSE, 70),
 ('shared-spaces-41', 'video', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'Shared Spaces Project 2 - Video Tour', FALSE, 999)
 )
-INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order)
-SELECT p.id, rm.media_type, rm.url, rm.caption, rm.is_cover, rm.sort_order
+INSERT INTO public.project_media (project_id, media_type, url, caption, is_cover, sort_order, orientation)
+SELECT p.id, rm.media_type, rm.url, rm.caption, rm.is_cover, rm.sort_order,
+       CASE WHEN rm.media_type = 'image' THEN
+         CASE WHEN rm.url LIKE '%/urban-living-2-3.jpg' THEN 'portrait' ELSE 'landscape' END
+       END
 FROM raw_media rm
 JOIN public.projects p ON p.slug = rm.project_slug;
 

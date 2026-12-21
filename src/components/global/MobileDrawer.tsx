@@ -158,6 +158,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
               </Link>
               <button
                 onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Close menu"
                 className="p-2 rounded-none hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
               >
                 <X size={20} />

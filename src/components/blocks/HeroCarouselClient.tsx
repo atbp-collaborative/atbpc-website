@@ -18,7 +18,7 @@ export function HeroCarouselClient({ initialImages }: HeroCarouselClientProps) {
     if (carouselImages.length <= 1) return;
     const interval = setInterval(() => {
       setHeroActiveIndex((prev) => (prev + 1) % carouselImages.length);
-    }, 5000);
+    }, 6000);
     return () => clearInterval(interval);
   }, [heroActiveIndex, carouselImages.length]);
 

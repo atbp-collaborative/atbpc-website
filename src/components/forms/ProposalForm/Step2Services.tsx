@@ -14,8 +14,6 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
   const currentTypologyOptions = formData.category ? TYPOLOGY_MAPPING[formData.category] || [] : [];
   const currentScopeOptions = formData.services ? SCOPE_MAPPING[formData.services] || [] : [];
   
-  const selectedScope = currentScopeOptions.find(s => s.value === formData.scope);
-
   const handleCategoryChange = (name: string, value: string) => {
     updateField('category', value);
     updateField('typology', ''); // Reset typology when category changes
@@ -45,6 +43,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               value={formData.category || ''}
               onChange={handleCategoryChange}
               isDarkMode={isDarkMode}
+              required
             />
 
             <SelectField
@@ -56,6 +55,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('typology', val)}
               isDarkMode={isDarkMode}
               disabled={!formData.category}
+              required
             />
 
             <SelectField
@@ -67,6 +67,7 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('projectType', val)}
               isDarkMode={isDarkMode}
               disabled={!formData.typology}
+              required
             />
           </div>
         </div>
@@ -95,13 +96,6 @@ export const Step2Services: React.FC<Props> = ({ formData, updateField, isDarkMo
               disabled={!formData.services}
             />
           </div>
-          
-          {selectedScope && (
-            <div className="mt-3 text-caption opacity-80 pl-2 border-l-2 border-space-sparkle/20">
-              <p className="font-medium">{selectedScope.label}</p>
-              <p className="text-xs opacity-70">{selectedScope.desc}</p>
-            </div>
-          )}
         </div>
       </div>
     </div>

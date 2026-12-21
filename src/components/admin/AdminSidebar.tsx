@@ -10,13 +10,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
+  CalendarDays,
   Users,
   FolderKanban,
   FileText,
   Layers,
+  PanelsTopLeft,
   X,
   ShieldCheck,
   ShieldAlert,
+  ClipboardList,
+  BriefcaseBusiness,
+  Handshake,
+  ChevronDown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTheme } from '@/context/ThemeContext';
@@ -38,40 +44,61 @@ const NAV_ITEMS = [
     icon: LayoutDashboard,
   },
   {
+    name: 'Calendar',
+    href: '/admin/calendar',
+    icon: CalendarDays,
+  },
+  {
     name: 'Manage People',
     href: '/admin/people',
     icon: Users,
-    subtitle: 'our-people/ directory',
   },
   {
     name: 'Manage Roles',
     href: '/admin/roles',
     icon: ShieldCheck,
-    subtitle: 'roles, tracks & assignments',
   },
   {
     name: 'Manage Projects',
     href: '/admin/projects',
     icon: FolderKanban,
-    subtitle: 'works/ portfolio',
   },
   {
     name: 'Manage Content',
     href: '/admin/content',
     icon: Layers,
-    subtitle: 'pages, stages, services & CMS',
   },
   {
     name: 'Manage General Info',
     href: '/admin/general-info',
     icon: FileText,
-    subtitle: 'legal, privacy, contacts',
+  },
+  {
+    name: 'Proposal Requests',
+    href: '/admin/proposal-requests',
+    icon: ClipboardList,
+  },
+  {
+    name: 'Applications',
+    href: '/admin/applications',
+    icon: BriefcaseBusiness,
+  },
+  {
+    name: 'Partner Applications',
+    href: '/admin/partner-applications',
+    icon: Handshake,
   },
   {
     name: 'Super Admin Panel',
     href: '/admin/super-panel',
     icon: ShieldAlert,
-    subtitle: 'accounts, maintenance & security',
+  },
+];
+
+const NAV_GROUPS = [
+  {
+    name: 'Content Management',
+    hrefs: ['/admin/people', '/admin/roles', '/admin/projects', '/admin/content', '/admin/general-info'],
   },
 ];
 
@@ -103,80 +130,118 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     return true;
   });
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full justify-between">
-      {/* Top Branding & Nav */}
-      <div className="space-y-6">
-        {/* Brand header */}
-        <div className="flex items-center justify-between pb-4 border-b border-black/10 dark:border-white/10">
-          <Link href="/admin/dashboard" className="group block space-y-1.5" onClick={activeOnClose}>
-            <AtbpLogo isDarkMode={isDarkMode} className="h-6 w-auto" />
-            <span className="text-micro font-mono uppercase tracking-widest text-space-sparkle block font-medium">
-              Admin Dashboard
-            </span>
-          </Link>
+  const isItemActive = (href: string) =>
+    pathname === href || (href !== '/admin/dashboard' && pathname.startsWith(`${href}/`));
 
-          <div className="flex items-center gap-2 lg:hidden">
-            <ThemeToggle isDarkMode={isDarkMode} onToggle={toggleTheme} className="!w-8 !h-8" />
-            {activeOnClose && (
-              <button
-                onClick={activeOnClose}
-                className="p-1.5 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
-                aria-label="Close sidebar"
-              >
-                <X size={20} />
-              </button>
-            )}
-          </div>
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: visibleNavItems.filter((item) => group.hrefs.includes(item.href)),
+  })).filter((group) => group.items.length > 0);
+
+  const activeGroup = visibleGroups.find((group) => group.items.some((item) => isItemActive(item.href)))?.name;
+  const [openGroup, setOpenGroup] = React.useState<string | null>(activeGroup || null);
+
+  React.useEffect(() => {
+    if (activeGroup) setOpenGroup(activeGroup);
+  }, [activeGroup]);
+
+  const renderNavItem = (item: (typeof NAV_ITEMS)[number], nested = false) => {
+    const Icon = item.icon;
+    const isActive = isItemActive(item.href);
+
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={activeOnClose}
+        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-caption font-medium transition-all group ${nested ? 'ml-3' : ''} ${
+          isActive
+            ? 'bg-space-sparkle text-white font-semibold shadow-xs'
+            : isDarkMode
+              ? 'text-bright-gray/70 hover:text-white hover:bg-white/5'
+              : 'text-vintage-charcoal/70 hover:text-black hover:bg-black/5'
+        }`}
+      >
+        <Icon
+          size={18}
+          className={`shrink-0 transition-transform group-hover:scale-110 ${
+            isActive ? 'text-white' : 'text-space-sparkle'
+          }`}
+        />
+        <div className="flex-1 min-w-0">
+          <span className="block truncate" title={item.name}>{item.name}</span>
         </div>
+      </Link>
+    );
+  };
 
-        {/* Navigation list */}
-        <nav className="space-y-1">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-            const isActive =
-              pathname === item.href ||
-              (item.href !== '/admin/dashboard' && pathname.startsWith(item.href));
+  const sidebarContent = (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Brand header */}
+      <div className="flex shrink-0 items-center justify-between pb-4 border-b border-black/10 dark:border-white/10">
+        <Link href="/admin/dashboard" className="group block space-y-1.5" onClick={activeOnClose}>
+          <AtbpLogo isDarkMode={isDarkMode} className="h-6 w-auto" />
+          <span className="text-micro font-mono uppercase tracking-widest text-space-sparkle block font-medium">
+            Admin Dashboard
+          </span>
+        </Link>
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={activeOnClose}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-caption font-medium transition-all group ${
-                  isActive
-                    ? 'bg-space-sparkle text-white font-semibold shadow-xs'
-                    : isDarkMode
-                      ? 'text-bright-gray/70 hover:text-white hover:bg-white/5'
-                      : 'text-vintage-charcoal/70 hover:text-black hover:bg-black/5'
-                }`}
-              >
-                <Icon
-                  size={18}
-                  className={`shrink-0 transition-transform group-hover:scale-110 ${
-                    isActive ? 'text-white' : 'text-space-sparkle'
-                  }`}
-                />
-                <div className="flex-1 min-w-0">
-                  <span className="block truncate">{item.name}</span>
-                  {item.subtitle && (
-                    <span
-                      className={`block text-micro truncate font-mono ${
-                        isActive ? 'text-white/80' : 'opacity-40'
-                      }`}
-                    >
-                      {item.subtitle}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex items-center gap-2 lg:hidden">
+          <ThemeToggle isDarkMode={isDarkMode} onToggle={toggleTheme} className="!w-8 !h-8" />
+          {activeOnClose && (
+            <button
+              onClick={activeOnClose}
+              className="p-1.5 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+              aria-label="Close sidebar"
+            >
+              <X size={20} />
+            </button>
+          )}
+        </div>
       </div>
 
+      <div className="mt-5 shrink-0" aria-label="Dashboard navigation">
+        {visibleNavItems.filter((item) => item.href === '/admin/dashboard').map((item) => renderNavItem(item))}
+      </div>
+
+      {/* Only the middle navigation scrolls; Dashboard and profile stay visible. */}
+      <nav aria-label="Admin navigation" className="admin-sidebar-scrollbar mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
+        {visibleNavItems.filter((item) => item.href === '/admin/calendar').map((item) => renderNavItem(item))}
+        {visibleGroups.length > 0 && <div role="separator" aria-label="Content management" className="mx-3 my-3 border-t border-black/10 dark:border-white/10" />}
+        {visibleGroups.map((group) => {
+          const isExpanded = openGroup === group.name;
+          const containsActiveItem = group.items.some((item) => isItemActive(item.href));
+
+          return (
+            <section key={group.name} className="space-y-1">
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => setOpenGroup(isExpanded ? null : group.name)}
+                className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-caption font-semibold transition-colors cursor-pointer ${
+                  containsActiveItem
+                    ? 'text-space-sparkle'
+                    : isDarkMode
+                      ? 'text-bright-gray/80 hover:bg-white/5 hover:text-white'
+                      : 'text-vintage-charcoal/80 hover:bg-black/5 hover:text-black'
+                }`}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-3 mr-2">
+                  <PanelsTopLeft size={18} aria-hidden="true" className="shrink-0 text-space-sparkle" />
+                  <span className="truncate leading-snug" title={group.name}>{group.name}</span>
+                </span>
+                <ChevronDown size={16} className={`shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+              </button>
+              {isExpanded && <div className="space-y-1">{group.items.map((item) => renderNavItem(item, true))}</div>}
+            </section>
+          );
+        })}
+        {visibleNavItems.filter((item) => ['/admin/proposal-requests', '/admin/applications', '/admin/partner-applications'].includes(item.href)).map((item) => renderNavItem(item))}
+        {visibleNavItems.filter((item) => item.href === '/admin/super-panel').map((item) => renderNavItem(item))}
+      </nav>
+
       {/* Bottom section: user profile */}
-      <div className="pt-4 border-t border-black/10 dark:border-white/10">
+      <div className="mt-4 shrink-0 pt-4 border-t border-black/10 dark:border-white/10">
         {/* User Card */}
         <div
           className={`p-3 rounded-lg border flex items-center justify-between gap-2 ${
@@ -205,9 +270,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop fixed & non-scrollable sidebar */}
+      {/* Desktop sidebar */}
       <aside
-        className={`hidden lg:flex flex-col w-64 shrink-0 p-5 border-r h-screen sticky top-0 overflow-hidden transition-colors ${
+        className={`hidden lg:flex flex-col w-64 shrink-0 p-5 border-r h-dvh sticky top-0 overflow-hidden transition-colors ${
           isDarkMode
             ? 'bg-vintage-charcoal/95 border-white/10 text-bright-gray'
             : 'bg-white border-black/10 text-vintage-charcoal'
@@ -233,7 +298,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: 'easeInOut' }}
-              className={`fixed inset-y-0 left-0 w-72 p-5 z-10 flex flex-col shadow-2xl transition-colors ${
+              className={`fixed inset-y-0 left-0 h-dvh w-72 p-5 z-10 flex flex-col shadow-2xl transition-colors ${
                 isDarkMode
                   ? 'bg-vintage-charcoal border-r border-white/10 text-bright-gray'
                   : 'bg-white border-r border-black/10 text-vintage-charcoal'

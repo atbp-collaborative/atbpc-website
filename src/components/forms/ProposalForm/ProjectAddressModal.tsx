@@ -5,10 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { AddressField } from '@/components/forms/form-fields/AddressField';
-import dynamic from 'next/dynamic';
-import { ProposalFormData } from '@/lib/forms/proposal.schema';
-
-const MapPinField = dynamic(() => import('@/components/forms/form-fields/MapPinField').then((mod) => mod.MapPinField), { ssr: false });
+import { ProposalFormData, isProposalAddressComplete } from '@/lib/forms/proposal.schema';
 
 interface ProjectAddressModalProps {
   isOpen: boolean;
@@ -83,17 +80,7 @@ export const ProjectAddressModal: React.FC<ProjectAddressModalProps> = ({
                   onChange={(name, val) => updateField('projectAddress', val)}
                   isDarkMode={isDarkMode}
                   variant="full"
-                />
-              </div>
-
-              <div>
-                <h3 className="font-sans text-caption font-bold mb-4">Map Location</h3>
-                <MapPinField
-                  name="mapCoordinates"
-                  label="Pin on Map"
-                  value={formData.mapCoordinates || null}
-                  onChange={(name, val) => updateField('mapCoordinates', val)}
-                  isDarkMode={isDarkMode}
+                  required requireAllFields
                 />
               </div>
             </div>
@@ -103,6 +90,7 @@ export const ProjectAddressModal: React.FC<ProjectAddressModalProps> = ({
               <Button
                 label="Confirm"
                 onClick={onClose}
+                disabled={!isProposalAddressComplete(formData.projectAddress)}
                 type={isDarkMode ? 'outline' : 'filled'}
                 className="!py-2 !px-6"
               />

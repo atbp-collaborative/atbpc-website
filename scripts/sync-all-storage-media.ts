@@ -258,13 +258,13 @@ async function run() {
   for (const m of mediaRows || []) {
     const escapedCaption = m.caption.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(
-      `\\('${m.project_id}',\\s*'image',\\s*'https:\\/\\/images\\.unsplash\\.com[^']+',\\s*'${escapedCaption}',\\s*(TRUE|FALSE),\\s*${m.sort_order}\\)`,
+      `\\('${m.project_id}',\\s*'image',\\s*'https:\\/\\/images\\.unsplash\\.com[^']+',\\s*'${escapedCaption}',\\s*(TRUE|FALSE),\\s*${m.sort_order}(,\\s*(?:'portrait'|'landscape'|NULL))?\\)`,
       'g'
     );
     if (regex.test(seedNewContent)) {
       seedNewContent = seedNewContent.replace(
         regex,
-        `('${m.project_id}', 'image', '${m.url}', '${m.caption}', $1, ${m.sort_order})`
+        `('${m.project_id}', 'image', '${m.url}', '${m.caption}', $1, ${m.sort_order}$2)`
       );
       replacedMediaCount++;
     }

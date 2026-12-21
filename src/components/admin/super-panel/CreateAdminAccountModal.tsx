@@ -5,8 +5,10 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState } from 'react';
-import { X, Mail, User, Shield, Lock, ArrowRight, Sparkles } from 'lucide-react';
+import { X, Mail, User, Shield, Lock, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/primitives/buttons/Button';
 import { useTheme } from '@/context/ThemeContext';
 import { createSuperPanelAccountAction, SuperPanelAccount } from '@/app/actions/super-panel-actions';
@@ -30,13 +32,16 @@ export const CreateAdminAccountModal: React.FC<CreateAdminAccountModalProps> = (
   const [role, setRole] = useState<'admin' | 'editor'>('admin');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const hasRequiredFields = Boolean(alias.trim() && email.trim() && password.trim());
+
+  useEscapeDismiss(isOpen, onClose);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!alias.trim() || !email.trim() || !password) {
+    if (!hasRequiredFields) {
       toast.error('All fields are required.');
       return;
     }
@@ -82,11 +87,8 @@ export const CreateAdminAccountModal: React.FC<CreateAdminAccountModalProps> = (
       >
         <div className="flex items-center justify-between pb-3 border-b border-black/10 dark:border-white/10">
           <div>
-            <span className="text-micro font-mono uppercase tracking-widest text-space-sparkle font-semibold block">
-              Super Admin Panel
-            </span>
             <h3 className="text-h3 font-major font-bold tracking-tight lowercase">
-              provision admin account
+              create admin account
             </h3>
           </div>
           <button
@@ -220,10 +222,10 @@ export const CreateAdminAccountModal: React.FC<CreateAdminAccountModalProps> = (
             <Button
               type="filled"
               htmlType="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !hasRequiredFields}
               className="text-mini px-5 py-2 font-semibold"
             >
-              <span>{isSubmitting ? 'Creating...' : 'Provision Account'}</span>
+              <span>{isSubmitting ? 'Creating...' : `Create ${role === 'admin' ? 'Admin' : 'Editor'} Account`}</span>
               <ArrowRight size={14} className="ml-1 inline" />
             </Button>
           </div>

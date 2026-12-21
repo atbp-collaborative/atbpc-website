@@ -4,6 +4,12 @@
  */
 
 import sharp from 'sharp';
+import type { ImageOrientation } from '@/types';
+
+export async function readImageOrientation(buffer: Buffer): Promise<ImageOrientation> {
+  const { autoOrient } = await sharp(buffer).metadata();
+  return autoOrient.height > autoOrient.width ? 'portrait' : 'landscape';
+}
 
 export interface OptimizedImageResult {
   buffer: Buffer;

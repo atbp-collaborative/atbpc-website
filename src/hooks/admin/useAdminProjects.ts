@@ -7,19 +7,15 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Project, ProjectCategoryItem, ProjectTypologyItem, ContractTypeItem, ProjectContributor, ProjectRole } from '@/types';
-import { getProjects as getProjectsFromDataService } from '@/services/dummy-data.service';
 import { normalizeCategoryId, normalizeTypologyId, sortProjectsCanonically } from '@/lib/projects/project-helpers';
 import {
-  getProjects as getProjectsStorage,
-  getProjectCategories,
-  getProjectTypologies,
-  getContractTypes,
   getTeamMembersForProject,
   ProjectTeamMemberEntry,
   INITIAL_PROJECT_ROLES_DATA,
   reorderProjects as reorderProjectsStorage,
 } from '@/services/mock/adminMockStorage';
 import { getProjectRolesFromSupabase } from '@/services/supabase/project-roles.service';
+import { getProjectReferenceData, projectReferenceError } from '@/services/supabase/project-reference.service';
 import {
   saveProjectAction,
   deleteProjectAction,
@@ -43,6 +39,11 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
   const [projectRoles, setProjectRoles] = useState<ProjectRole[]>(initialRoles || INITIAL_PROJECT_ROLES_DATA);
   const [isLoading, setIsLoading] = useState(!initialProjects || initialProjects.length === 0);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [categories, setCategories] = useState<ProjectCategoryItem[]>([]);
+  const [typologies, setTypologies] = useState<ProjectTypologyItem[]>([]);
+  const [contractTypes, setContractTypes] = useState<ContractTypeItem[]>([]);
+  const [isLoadingReferences, setIsLoadingReferences] = useState(true);
+  const [referenceError, setReferenceError] = useState<string | null>(null);
   const initialOrderRef = useRef<string[]>(
     initialProjects && initialProjects.length > 0
       ? sortProjectsCanonically(initialProjects).map((p) => p.id)
@@ -52,16 +53,32 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
   const refresh = useCallback(async () => {
     setIsLoading(true);
     try {
-      const dbProjects = await fetchAdminProjectsAction();
-      const data = dbProjects.length > 0 ? dbProjects : await getProjectsFromDataService(true);
+      const data = await fetchAdminProjectsAction();
       setProjects(data);
     } catch (err) {
-      console.warn('Failed to fetch projects from Supabase, falling back to local storage:', err);
-      const data = getProjectsStorage();
-      setProjects(data);
+      console.error('Failed to fetch projects from Supabase:', err);
+      toast.error('Unable to load projects. Please try again.');
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getProjectReferenceData().then((data) => {
+      if (!active) return;
+      setCategories(data.categories);
+      setTypologies(data.typologies);
+      setContractTypes(data.contractTypes);
+      if (!data.categories.length || !data.typologies.length || !data.contractTypes.length) {
+        setReferenceError('Project options have not been configured. Ask a superadmin to restore the project reference data, then reload this page.');
+      }
+    }).catch((error) => {
+      if (active) setReferenceError(error instanceof Error ? error.message : 'Unable to load project options.');
+    }).finally(() => {
+      if (active) setIsLoadingReferences(false);
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -132,6 +149,14 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
   }, [projects, searchTerm, statusFilter, visibilityFilter, categoryFilter, typologyFilter]);
 
   const saveProject = useCallback(async (projectData: Project) => {
+    const selectionError = isLoadingReferences ? 'Project options are still loading. Please wait.' : referenceError || projectReferenceError(
+      { categories, typologies, contractTypes },
+      projectData.categoryId || '', projectData.typologyId || '', projectData.contractTypeId,
+    );
+    if (selectionError) {
+      toast.error(selectionError);
+      return null;
+    }
     const res = await saveProjectAction(projectData);
     if (!res.success) {
       toast.error(`Database error: ${res.error}`);
@@ -151,7 +176,7 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
     });
     toast.success(`Project "${saved.title}" saved successfully to database`);
     return saved;
-  }, []);
+  }, [categories, typologies, contractTypes, isLoadingReferences, referenceError]);
 
   const deleteProject = useCallback(async (id: string) => {
     const target = projects.find((p) => p.id === id);
@@ -348,9 +373,11 @@ export function useAdminProjects(initialProjects?: Project[], initialRoles?: Pro
     setCategoryFilter,
     typologyFilter,
     setTypologyFilter,
-    categories: useMemo(() => getProjectCategories(), []),
-    typologies: useMemo(() => getProjectTypologies(), []),
-    contractTypes: useMemo(() => getContractTypes(), []),
+    categories,
+    typologies,
+    contractTypes,
+    isLoadingReferences,
+    referenceError,
     projectRoles,
     isLoading,
     refresh,

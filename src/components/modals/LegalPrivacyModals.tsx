@@ -62,6 +62,7 @@ export const LegalPrivacyModals: React.FC<LegalPrivacyModalsProps> = ({
         onClose={onLegalClose}
         isDarkMode={isDarkMode}
         data={legalData}
+        hideIcon
       />
 
       <InfoModal
@@ -69,6 +70,7 @@ export const LegalPrivacyModals: React.FC<LegalPrivacyModalsProps> = ({
         onClose={onPrivacyClose}
         isDarkMode={isDarkMode}
         data={privacyData}
+        hideIcon
       />
     </>
   );

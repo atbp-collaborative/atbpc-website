@@ -7,6 +7,7 @@ import { Button } from '@/components/primitives/buttons/Button';
 import { MultiEntryButton } from '@/components/primitives/buttons/MultiEntryButton';
 import { PartnerContact, isPartnerContactValid } from '@/lib/forms/partner.schema';
 import { TextField } from '@/components/forms/form-fields';
+import { hasMinText, isPhoneValid, normalizePhone } from '@/lib/forms/inputValidation';
 
 interface MultiContactModalProps {
   isOpen: boolean;
@@ -60,11 +61,11 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
   };
 
   const handleSave = () => {
-    onSave(contacts);
+    onSave(contacts.map(contact => ({ ...contact, number: normalizePhone(contact.number) })));
     onClose();
   };
 
-  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c));
+  const isSaveDisabled = contacts.length === 0 || contacts.some(c => !isPartnerContactValid(c) || !hasMinText(c.description));
 
   return (
     <AnimatePresence>
@@ -105,9 +106,10 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                 <div key={idx} className="flex gap-4 items-start relative">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
                     <TextField
+                      type="tel"
                       name={`contact-${idx}`}
-                      type="text"
                       label="Contact Number"
+                      required
                       value={contactObj.number}
                       placeholder="e.g. Viber & Whatsapp Ready"
                       onChange={(_, val) => handleUpdate(idx, { number: val })}
@@ -122,6 +124,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                       onChange={(_, val) => handleUpdate(idx, { description: val })}
                       isDarkMode={isDarkMode}
                       theme="neutral"
+                      required
                     />
                   </div>
                   {contacts.length > 1 && (
@@ -150,7 +153,7 @@ export const MultiContactModal: React.FC<MultiContactModalProps> = ({
                 onClick={handleSave}
                 disabled={isSaveDisabled}
                 type={isDarkMode ? 'outline' : 'filled'}
-                className="!py-2 !px-6"
+                className="!rounded-xl !py-2 !px-6"
               />
             </div>
           </motion.div>

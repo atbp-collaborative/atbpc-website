@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, File as FileIcon } from 'lucide-react';
 import { getFieldThemeStyles } from './fieldStyles';
+import { MAX_PROPOSAL_ATTACHMENTS, validateUpload } from '@/lib/forms/fileValidation';
 
 interface Base64File {
   name: string;
@@ -19,6 +20,8 @@ interface MultiFileUploadFieldProps {
   value: Base64File[];
   onChange: (name: string, value: Base64File[]) => void;
   isDarkMode: boolean;
+  maxBytes?: number;
+  canAcceptFile?: (file: File, pendingBytes: number) => string | null;
 }
 
 export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
@@ -29,20 +32,26 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
   value = [],
   onChange,
   isDarkMode,
+  maxBytes,
+  canAcceptFile,
 }) => {
   const styles = getFieldThemeStyles('neutral', isDarkMode);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const processFiles = async (files: FileList | null) => {
-    if (!files) return;
+  const processFiles = async (files: File[]) => {
+    if (!files.length) return;
+    if (value.length + files.length > MAX_PROPOSAL_ATTACHMENTS) {
+      alert(`Upload up to ${MAX_PROPOSAL_ATTACHMENTS} attachments.`);
+      return;
+    }
     
     const newFiles: Base64File[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      // Only process if it matches accept (very basic check)
-      if (accept.includes('pdf') && file.type !== 'application/pdf') {
-        alert(`Please upload only PDF files.`);
+    let pendingBytes = 0;
+    for (const file of files) {
+      const error = await validateUpload(file, accept, maxBytes) || canAcceptFile?.(file, pendingBytes);
+      if (error) {
+        alert(error);
         continue;
       }
 
@@ -60,6 +69,7 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         size: file.size,
         content: base64,
       });
+      pendingBytes += file.size;
     }
 
     if (newFiles.length > 0) {
@@ -76,9 +86,11 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
   return (
     <div className="flex flex-col space-y-1.5">
       {label && (
-        <label className="text-caption font-sans font-medium text-space-sparkle flex flex-col sm:flex-row sm:items-baseline">
-          <span>{label}</span>
-          {note && <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note}</span>}
+        <label className={styles.label}>
+          <span className="flex flex-col sm:flex-row sm:items-baseline">
+            <span>{label}</span>
+            <span className="sm:ml-2 mt-1 sm:mt-0 text-micro opacity-60 font-normal">{note || 'PDF only'} · max 3 files{maxBytes ? `, ${maxBytes / (1024 * 1024)} MB total` : ', 5 MB each'}</span>
+          </span>
         </label>
       )}
 
@@ -88,17 +100,17 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
         }`}
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setIsDragging(false); processFiles(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); setIsDragging(false); void processFiles(Array.from(e.dataTransfer.files)); }}
         onClick={() => inputRef.current?.click()}
       >
         <Upload className="opacity-50 mb-2" size={24} />
-        <p className="text-sm opacity-80 text-center">Click or drag files here to upload</p>
+        <p className="text-sm opacity-80 text-center">Click to Upload {accept === '.pdf' ? '(PDF only)' : ''}</p>
       </div>
       
       <input
         type="file"
         ref={inputRef}
-        onChange={(e) => processFiles(e.target.files)}
+        onChange={(e) => { void processFiles(Array.from(e.target.files || [])); e.target.value = ''; }}
         accept={accept}
         multiple
         className="hidden"
@@ -107,16 +119,17 @@ export const MultiFileUploadField: React.FC<MultiFileUploadFieldProps> = ({
       {value.length > 0 && (
         <div className="mt-3 space-y-2">
           {value.map((file, idx) => (
-            <div key={idx} className={`flex items-center justify-between p-2 rounded border ${styles.borderColor} bg-space-sparkle/5`}>
-              <div className="flex items-center space-x-3 overflow-hidden">
+            <div key={idx} className={`flex min-w-0 items-center justify-between gap-2 p-2 rounded border ${styles.borderColor} bg-space-sparkle/5`}>
+              <div className="flex min-w-0 flex-1 items-center space-x-3 overflow-hidden">
                 <FileIcon size={16} className="shrink-0 opacity-70" />
-                <span className="text-sm truncate font-medium opacity-90">{file.name}</span>
+                <span title={file.name} className="min-w-0 flex-1 text-sm truncate font-medium opacity-90">{file.name}</span>
                 <span className="text-xs opacity-50 shrink-0">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
               </div>
               <button
                 type="button"
                 onClick={() => removeFile(idx)}
-                className="p-1 rounded-full hover:bg-space-sparkle/20 transition-colors"
+                className="shrink-0 p-1 rounded-full hover:bg-space-sparkle/20 transition-colors"
+                aria-label={`Remove ${file.name}`}
                 title="Remove file"
               >
                 <X size={14} className="text-red-500" />

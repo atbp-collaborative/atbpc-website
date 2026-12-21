@@ -26,28 +26,13 @@ const DEFAULT_PREFERENCES: AdminUiPreferences = {
   },
 };
 
-const STORAGE_KEY = 'atbpc_admin_ui_preferences_v1';
-
 const AdminUiSettingsContext = createContext<AdminUiSettingsContextType | undefined>(undefined);
 
 export const AdminUiSettingsProvider: React.FC<{
   initialPreferences?: AdminUiPreferences;
   children: React.ReactNode;
 }> = ({ initialPreferences, children }) => {
-  const [preferences, setPreferences] = useState<AdminUiPreferences>(() => {
-    if (initialPreferences) return initialPreferences;
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          return { ...DEFAULT_PREFERENCES, ...JSON.parse(stored) };
-        }
-      } catch (err) {
-        console.warn('Failed to read admin preferences from localStorage:', err);
-      }
-    }
-    return DEFAULT_PREFERENCES;
-  });
+  const [preferences, setPreferences] = useState<AdminUiPreferences>(initialPreferences || DEFAULT_PREFERENCES);
 
   const isInitialMount = useRef(true);
 
@@ -60,16 +45,8 @@ export const AdminUiSettingsProvider: React.FC<{
     }
   }, []);
 
-  // Sync to localStorage and persist to server safely in a passive effect (prevents setState in render)
+  // Persist authenticated preferences to Supabase.
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-      } catch (err) {
-        console.warn('Failed to save admin preferences to localStorage:', err);
-      }
-    }
-
     if (isInitialMount.current) {
       isInitialMount.current = false;
       return;

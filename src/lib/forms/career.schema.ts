@@ -4,6 +4,8 @@ import {
   EMPTY_PH_ADDRESS,
 } from "@/components/forms/form-fields/types";
 import { z } from "zod";
+import { hasMinText, hasOptionalMinText, isHttpUrl, isOptionalHttpUrl, isPhoneValid, isTextAreaValid, isUrlOrHandle } from './inputValidation';
+import { DocumentDelivery, EMPTY_DOCUMENT_DELIVERY, isDocumentSetValid } from './documents';
 
 export interface FacultyContactInfo {
   name: string;
@@ -52,7 +54,7 @@ const LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "department",
     label: "Department",
-    badge: "!",
+    required: true,
     options: DEPARTMENTS,
     placeholder: "[ Select Department ]",
   },
@@ -60,14 +62,14 @@ const LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "structure",
     label: "Role",
-    badge: "!",
+    required: true,
     options: STRUCTURES,
     placeholder: "[ Select a Department First ]",
   },
 ];
 
 const JOB_DESCRIPTION_FIELD: FieldConfig = {
-  type: "textarea",
+  type: "div",
   name: "jobDescription",
   label: "",
   placeholder: "Job Description Here",
@@ -79,24 +81,22 @@ const UPLOAD_ROW: FieldConfig[] = [
     type: "file",
     name: "resumeFile",
     label: "Resume",
-    badge: "!",
+    required: true,
     dropHint: "Click / Drag to Upload Resume",
     typeHint: "(PDF Only)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "portfolioLink",
     label: "Portfolio",
-    badge: "!",
-    variant: "compact",
+    required: true,
     placeholder: "Paste Here Link to Flipbook. (Sorry No PDF)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "coverVideoLink",
     label: "Cover Video",
-    badge: "!",
-    variant: "compact",
+    required: true,
     placeholder: "Paste Here Link to Cover Video",
   },
 ];
@@ -108,14 +108,14 @@ const RIGHT_COLUMN_ROWS: FieldConfig[][] = [
       type: "text",
       name: "firstName",
       label: "First Name",
-      badge: "!",
+      required: true,
       wrapperClassName: "sm:col-span-2",
     },
     {
       type: "text",
       name: "pseudonym",
       label: "Pseudonym",
-      badge: "!",
+      required: true,
       wrapperClassName: "sm:col-span-2",
     },
   ],
@@ -131,7 +131,7 @@ const RIGHT_COLUMN_ROWS: FieldConfig[][] = [
       type: "text",
       name: "lastName",
       label: "Last Name",
-      badge: "!",
+      required: true,
       wrapperClassName: "sm:col-span-2",
     },
   ],
@@ -140,7 +140,7 @@ const RIGHT_COLUMN_ROWS: FieldConfig[][] = [
       type: "select",
       name: "pronoun",
       label: "Pronoun",
-      badge: "!",
+      required: true,
       placeholder: "[ Select Pronouns ]",
       options: ["He/Him", "She/Her", "They/Them", "Prefer not to say"],
       wrapperClassName: "sm:col-span-1",
@@ -155,17 +155,17 @@ const RIGHT_COLUMN_ROWS: FieldConfig[][] = [
       type: "email",
       name: "email",
       label: "Email Address",
-      badge: "!",
+      required: true,
       wrapperClassName: "sm:col-span-2",
     },
   ],
-  [{ type: "address", name: "applicantAddress", label: "", dense: true }],
+  [{ type: "address", name: "applicantAddress", label: "", dense: true, required: true }],
   [
     {
-      type: "text",
+      type: "tel",
       name: "contactNumber",
       label: "Contact Number",
-      badge: "!",
+      required: true,
       placeholder: "Must be Viber & Whatsapp Ready",
       wrapperClassName: "sm:col-span-1",
     },
@@ -221,7 +221,7 @@ const APPRENTICESHIP_LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "department",
     label: "Department",
-    badge: "!",
+    required: true,
     options: APPRENTICESHIP_DEPARTMENTS,
     placeholder: "[ Select Team ]",
   },
@@ -229,7 +229,7 @@ const APPRENTICESHIP_LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "structure",
     label: "Role",
-    badge: "!",
+    required: true,
     options: APPRENTICESHIP_STRUCTURES,
     placeholder: "[ Select a Department First ]",
   },
@@ -248,24 +248,20 @@ const APPRENTICESHIP_UPLOAD_ROW: FieldConfig[] = [
     type: "file",
     name: "resumeFile",
     label: "Resumé",
-    badge: "!",
+    required: true,
     dropHint: "Click / Drag to Upload Resumé",
     typeHint: "(PDF Only)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "portfolioLink",
     label: "Portfolio",
-    badge: "!",
-    variant: "compact",
     placeholder: "Paste Here Link to Flipbook. (Sorry No PDF)",
   },
   {
-    type: "textarea",
+    type: "url",
     name: "coverVideoLink",
     label: "Cover Video",
-    badge: "!",
-    variant: "compact",
     placeholder: "Paste Here Link to Cover Video",
   },
 ];
@@ -302,7 +298,7 @@ const STUDIO_REGULARS_LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "department",
     label: "Department",
-    badge: "!",
+    required: true,
     options: STUDIO_REGULARS_DEPARTMENTS,
     placeholder: "[ Select Department ]",
   },
@@ -310,7 +306,7 @@ const STUDIO_REGULARS_LEFT_COLUMN_TOP: FieldConfig[] = [
     type: "select",
     name: "structure",
     label: "Role",
-    badge: "!",
+    required: true,
     options: [],
     placeholder: "[ Select Role ]",
   },
@@ -367,6 +363,7 @@ export const CAREER_FORM_INITIAL_DATA = {
   prcIdFile: null as File | null,
   validIdFile: null as File | null,
   tinIdFile: null as File | null,
+  documentDelivery: { ...EMPTY_DOCUMENT_DELIVERY, folderNames: {} } as DocumentDelivery,
   facultyContacts: {
     dean: { ...EMPTY_FACULTY_CONTACT },
     chairperson: { ...EMPTY_FACULTY_CONTACT },
@@ -378,11 +375,7 @@ export const CAREER_FORM_INITIAL_DATA = {
 
 export type CareerFormData = typeof CAREER_FORM_INITIAL_DATA;
 
-/**
- * Scalar fields that must be filled before Submit unlocks. `(!)`-badged fields
- * (Pseudonym, Resume, Portfolio, Cover Video) stay optional — the address's
- * Region/City/Barangay are checked separately since they're nested.
- */
+/** Scalar fields required for the existing internship and regular forms. */
 export const CAREER_FORM_REQUIRED_FIELDS: (keyof CareerFormData)[] = [
   "department",
   "structure",
@@ -396,15 +389,30 @@ export const CAREER_FORM_REQUIRED_FIELDS: (keyof CareerFormData)[] = [
   "coverVideoLink",
 ];
 
+export const APPRENTICESHIP_REQUIRED_FIELDS: (keyof CareerFormData)[] = [
+  "department", "structure", "firstName", "lastName", "contactNumber", "email",
+];
+
+export function getRequiredCareerFields(formType: CareerFormType): (keyof CareerFormData)[] {
+  return formType === "apprenticeship" ? APPRENTICESHIP_REQUIRED_FIELDS : CAREER_FORM_REQUIRED_FIELDS;
+}
+
+export function getMissingAddressFields(address?: PhAddress | null): string[] {
+  if (!address) return ["country", "city"];
+  const missing: string[] = [];
+  if (!address.country?.trim()) missing.push("country");
+  if (!hasOptionalMinText(address.addressLine)) missing.push('address line');
+  if (address.country === "Philippines") {
+    if (!address.regionCode?.trim() && !address.regionName?.trim()) missing.push("region");
+    if (!address.provinceCode?.trim() && !address.provinceName?.trim()) missing.push("province");
+  }
+  if (!address.cityCode?.trim() && !hasMinText(address.cityName)) missing.push("city");
+  if (address.country !== 'Philippines' && [address.regionName, address.provinceName, address.barangayName].some(value => !hasOptionalMinText(value))) missing.push('address text');
+  return missing;
+}
+
 export function isAddressComplete(address?: PhAddress | null): boolean {
-  if (!address) return false;
-  if (!address.country?.trim()) return false;
-  if (!address.regionCode?.trim() && !address.regionName?.trim()) return false;
-  if (!address.provinceCode?.trim() && !address.provinceName?.trim()) return false;
-  if (!address.cityCode?.trim() && !address.cityName?.trim()) return false;
-  if (!address.barangayCode?.trim() && !address.barangayName?.trim()) return false;
-  if (!address.addressLine?.trim()) return false;
-  return true;
+  return getMissingAddressFields(address).length === 0;
 }
 
 export function isEmergencyContactComplete(
@@ -413,28 +421,36 @@ export function isEmergencyContactComplete(
 ): boolean {
   if (!contact) return false;
   if (!contact.name?.trim()) return false;
-  if (!contact.relationship?.trim()) return false;
-  if (!contact.number?.trim()) return false;
-  if (!contact.email?.trim()) return false;
+  if (!hasMinText(contact.relationship)) return false;
+  if (!isPhoneValid(contact.number)) return false;
+  if (contact.landline?.trim() && !isPhoneValid(contact.landline)) return false;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(contact.email.trim())) return false;
+  if (contact.email?.trim() && !emailRegex.test(contact.email.trim())) return false;
 
   const effectiveAddress = contact.sameAsApplicant ? applicantAddress : contact.address;
   return isAddressComplete(effectiveAddress);
 }
 
+const facultyContactSchema = z.object({
+  name: z.string().refine(hasOptionalMinText, 'Name must be at least 3 characters').optional(),
+  contactNumber: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid contact number').optional(),
+  landline: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid landline').optional(),
+  email: z.string().refine(value => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email').optional(),
+});
+
 export const careerSchema = z.object({
+  formType: z.enum(["internship", "apprenticeship", "studioRegulars"]).optional(),
   department: z.string().min(1, "Department is required"),
   structure: z.string().min(1, "Structure is required"),
-  jobDescription: z.string().optional(),
+  jobDescription: z.string().refine(value => isTextAreaValid(value), 'Use 3 or more characters and at most 200 words').optional(),
   resumeFile: z.any().optional().nullable(),
-  portfolioLink: z.string().min(1, "Portfolio Link is required"),
-  coverVideoLink: z.string().min(1, "Cover Video Link is required"),
+  portfolioLink: z.string().refine(isOptionalHttpUrl, 'Enter a valid portfolio URL').optional(),
+  coverVideoLink: z.string().refine(isOptionalHttpUrl, 'Enter a valid cover video URL').optional(),
   firstName: z.string().min(1, "First Name is required"),
-  pseudonym: z.string().min(1, "Pseudonym is required"),
+  pseudonym: z.string().optional(),
   middleName: z.string().optional(),
   lastName: z.string().min(1, "Last Name is required"),
-  pronoun: z.string().min(1, "Pronoun is required"),
+  pronoun: z.string().optional(),
   titles: z.string().optional(),
   applicantAddress: z.object({
     country: z.string().min(1, "Country is required"),
@@ -446,26 +462,33 @@ export const careerSchema = z.object({
     cityName: z.string().optional(),
     barangayCode: z.string().optional(),
     barangayName: z.string().optional(),
-    addressLine: z.string().min(1, "Phase/Blk/Lot/Unit/Subdivision is required"),
+    addressLine: z.string().optional(),
   }).refine((data) => {
-    const hasRegion = Boolean(data.regionCode?.trim() || data.regionName?.trim());
-    const hasProvince = Boolean(data.provinceCode?.trim() || data.provinceName?.trim());
-    const hasCity = Boolean(data.cityCode?.trim() || data.cityName?.trim());
-    const hasBarangay = Boolean(data.barangayCode?.trim() || data.barangayName?.trim());
-    return hasRegion && hasProvince && hasCity && hasBarangay;
+    return isAddressComplete({
+      country: data.country,
+      regionCode: data.regionCode || "",
+      regionName: data.regionName || "",
+      provinceCode: data.provinceCode || "",
+      provinceName: data.provinceName || "",
+      cityCode: data.cityCode || "",
+      cityName: data.cityName || "",
+      barangayCode: data.barangayCode || "",
+      barangayName: data.barangayName || "",
+      addressLine: data.addressLine || "",
+    });
   }, {
-    message: "All address fields (Region, Province, City, Barangay) are required",
+    message: "Complete the required address fields for the selected country",
   }),
-  contactNumber: z.string().min(1, "Contact Number is required"),
+  contactNumber: z.string().refine(isPhoneValid, 'Enter a valid contact number'),
   email: z.string().email("Invalid email address"),
-  facebook: z.string().optional(),
-  instagram: z.string().optional(),
+  facebook: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
+  instagram: z.string().refine(isUrlOrHandle, 'Enter a URL or handle').optional(),
   emergencyContactPerson: z.object({
-    name: z.string().min(1, "Emergency Contact Name is required"),
-    relationship: z.string().min(1, "Relationship is required"),
-    number: z.string().min(1, "Phone Number is required"),
-    landline: z.string().optional(),
-    email: z.string().email("Invalid Emergency Contact Email"),
+    name: z.string().refine(hasMinText, 'Emergency contact name must be at least 3 characters'),
+    relationship: z.string().refine(hasMinText, 'Relationship must be at least 3 characters'),
+    number: z.string().refine(isPhoneValid, 'Enter a valid phone number'),
+    landline: z.string().refine(value => !value || isPhoneValid(value), 'Enter a valid landline number').optional(),
+    email: z.string().refine((value) => !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()), "Invalid Emergency Contact Email"),
     sameAsApplicant: z.boolean().optional(),
     address: z.any().optional(),
   }),
@@ -480,42 +503,36 @@ export const careerSchema = z.object({
   prcIdFile: z.any().optional().nullable(),
   validIdFile: z.any().optional().nullable(),
   tinIdFile: z.any().optional().nullable(),
+  documentDelivery: z.any().optional(),
   facultyContacts: z.object({
-    dean: z.object({
-      name: z.string().min(1, "Required"),
-      contactNumber: z.string().min(1, "Required"),
-      email: z.string().min(1, "Required"),
-      landline: z.string().optional(),
-    }),
-    chairperson: z.object({
-      name: z.string().min(1, "Required"),
-      contactNumber: z.string().min(1, "Required"),
-      email: z.string().min(1, "Required"),
-      landline: z.string().optional(),
-    }),
-    ojtInstructor: z.object({
-      name: z.string().min(1, "Required"),
-      contactNumber: z.string().min(1, "Required"),
-      email: z.string().min(1, "Required"),
-      landline: z.string().optional(),
-    }),
-    guidanceOfficer: z.object({
-      name: z.string().min(1, "Required"),
-      contactNumber: z.string().min(1, "Required"),
-      email: z.string().min(1, "Required"),
-      landline: z.string().optional(),
-    }),
-    disciplineOfficer: z.object({
-      name: z.string().min(1, "Required"),
-      contactNumber: z.string().min(1, "Required"),
-      email: z.string().min(1, "Required"),
-      landline: z.string().optional(),
-    }),
+    dean: facultyContactSchema,
+    chairperson: facultyContactSchema,
+    ojtInstructor: facultyContactSchema,
+    guidanceOfficer: facultyContactSchema,
+    disciplineOfficer: facultyContactSchema,
   }).optional(),
+}).superRefine((data, context) => {
+  const formType = data.formType || "internship";
+  if (formType !== "apprenticeship") {
+    for (const field of ["pseudonym", "pronoun", "portfolioLink", "coverVideoLink"] as const) {
+      if (!(field === 'portfolioLink' || field === 'coverVideoLink' ? isHttpUrl(data[field]) : data[field]?.trim())) {
+        context.addIssue({ code: "custom", path: [field], message: `${field} is required` });
+      }
+    }
+  }
+  const documentFields = getDocumentFieldsForStructure(data.structure, formType);
+  if (!isDocumentSetValid(documentFields, data.documentDelivery,
+      Object.fromEntries(documentFields.map(field => [field.name, data[field.name as keyof typeof data]])))) {
+    context.addIssue({ code: 'custom', path: ['documentDelivery'], message: 'Complete the required documents or shared folder information' });
+  }
+  if (!isAddressComplete(data.emergencyContactPerson.sameAsApplicant ? data.applicantAddress as PhAddress : data.emergencyContactPerson.address as PhAddress)) {
+    context.addIssue({ code: "custom", path: ["emergencyContactPerson", "address"], message: "Complete the emergency contact address" });
+  }
 });
 
-export function getRequiredDocumentFields(structure: string): string[] {
+export function getRequiredDocumentFields(structure: string, formType: CareerFormType = "internship"): string[] {
   if (!structure) return [];
+  if (formType === "apprenticeship") return ["resumeFile"];
   if (
     structure.includes("APP-ALE") ||
     structure.includes("Diversified Architectural Experience")
@@ -535,16 +552,17 @@ export function getRequiredDocumentFields(structure: string): string[] {
   }
 }
 
-export function getDocumentFieldsForStructure(structure: string): { name: string; label: string; required: boolean }[] {
+export function getDocumentFieldsForStructure(structure: string, formType: CareerFormType = "internship"): { name: string; label: string; required: boolean }[] {
   if (!structure) return [];
+  const optionalForApprenticeship = (name: string) => formType === "apprenticeship" ? name === "resumeFile" : true;
   if (
     structure.includes("APP-ALE") ||
     structure.includes("Diversified Architectural Experience")
   ) {
     return [
       { name: "resumeFile", label: "Resumé", required: true },
-      { name: "clearanceFile", label: "Clearance", required: true },
-      { name: "diplomaFile", label: "Diploma", required: true },
+      { name: "clearanceFile", label: "Clearance", required: optionalForApprenticeship("clearanceFile") },
+      { name: "diplomaFile", label: "Diploma", required: optionalForApprenticeship("diplomaFile") },
     ];
   } else if (
     structure.includes("INT-") ||
@@ -555,19 +573,19 @@ export function getDocumentFieldsForStructure(structure: string): { name: string
   ) {
     return [
       { name: "resumeFile", label: "Resumé", required: true },
-      { name: "ojtRequirementsFile", label: "OJT Requirements", required: true },
-      { name: "moaFile", label: "Memorandum of Agreement", required: true },
-      { name: "contractFile", label: "Contract", required: true },
-      { name: "enrolmentFormFile", label: "Enrolment Form", required: true },
-      { name: "schoolIdFile", label: "School ID", required: true },
+      { name: "ojtRequirementsFile", label: "OJT Requirements", required: optionalForApprenticeship("ojtRequirementsFile") },
+      { name: "moaFile", label: "Memorandum of Agreement", required: optionalForApprenticeship("moaFile") },
+      { name: "contractFile", label: "Contract", required: optionalForApprenticeship("contractFile") },
+      { name: "enrolmentFormFile", label: "Enrolment Form", required: optionalForApprenticeship("enrolmentFormFile") },
+      { name: "schoolIdFile", label: "School ID", required: optionalForApprenticeship("schoolIdFile") },
     ];
   } else {
     // Regular
     const fields = [
       { name: "resumeFile", label: "Resumé", required: true },
       { name: "prcIdFile", label: "PRC ID", required: false },
-      { name: "validIdFile", label: "Valid ID", required: true },
-      { name: "tinIdFile", label: "TIN ID", required: true },
+      { name: "validIdFile", label: "Valid ID", required: optionalForApprenticeship("validIdFile") },
+      { name: "tinIdFile", label: "TIN ID", required: optionalForApprenticeship("tinIdFile") },
     ];
 
     if (

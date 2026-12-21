@@ -5,6 +5,8 @@
 
 'use client';
 
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { Plus, Edit2, Trash2, Save, X, ArrowUp, ArrowDown, RotateCcw } from 'lucide-react';
@@ -149,6 +151,8 @@ export const CmsHomeTab: React.FC<CmsHomeTabProps> = ({
     setEditingSlide(null);
     initialSlideRef.current = null;
   };
+
+  useEscapeDismiss(Boolean(editingSlide), () => { void handleCloseModal(); });
 
   const handleSaveSlideSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -48,6 +48,7 @@ export const FormFieldRenderer: React.FC<FormFieldRendererProps> = ({
     case 'text':
     case 'email':
     case 'tel':
+    case 'url':
       return wrapper(
         <TextField {...config} value={value ?? ''} onChange={onChange} isDarkMode={isDarkMode} theme={theme} />
       );

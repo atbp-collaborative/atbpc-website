@@ -12,10 +12,13 @@ import {
  * Centralized mapping ensures consistency across all queries (DRY).
  */
 export function mapProjectRecord(p: any): Project {
-  const images = (p.media || [])
+  const imageMedia = (p.media || [])
     .filter((m: any) => m.media_type === 'image')
-    .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
-    .map((m: any) => m.url);
+    .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0));
+  const images = imageMedia.map((m: any) => m.url);
+  const imageOrientations = Object.fromEntries(imageMedia
+    .filter((m: any) => m.orientation === 'portrait' || m.orientation === 'landscape')
+    .map((m: any) => [m.url, m.orientation]));
 
   const videoMedia = (p.media || []).find((m: any) => m.media_type === 'video');
   const videoUrl = p.youtube_video_url || videoMedia?.url || undefined;
@@ -55,6 +58,7 @@ export function mapProjectRecord(p: any): Project {
     description: p.description,
     fullWriteup: p.full_writeup,
     images,
+    imageOrientations,
     video: videoUrl,
     status: p.status,
     isDraft: p.is_draft,

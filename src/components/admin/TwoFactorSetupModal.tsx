@@ -19,10 +19,12 @@ import {
 import { Button } from '@/components/primitives/buttons/Button';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
 
 interface TwoFactorSetupModalProps {
   isOpen: boolean;
   onComplete: () => void;
+  onCancel: () => void;
   canSkip?: boolean;
   onSkip?: () => void;
 }
@@ -30,6 +32,7 @@ interface TwoFactorSetupModalProps {
 export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   isOpen,
   onComplete,
+  onCancel,
   canSkip = false,
   onSkip,
 }) => {
@@ -43,6 +46,9 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [backupCodesDownloaded, setBackupCodesDownloaded] = useState(false);
+
+  useEscapeDismiss(isOpen, onCancel);
 
   // Generate 8 unique 8-character single-use recovery codes
   const generateBackupCodes = (): string[] => {
@@ -63,6 +69,8 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    setBackupCodesDownloaded(false);
+    setIsSuccess(false);
     let isMounted = true;
     const startEnrollment = async () => {
       setIsEnrolling(true);
@@ -154,6 +162,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    setBackupCodesDownloaded(true);
     toast.success('Backup codes file downloaded: atbp-admin-backup-codes.txt');
   };
 
@@ -264,6 +273,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
             <Button
               type="filled"
               onClick={onComplete}
+              disabled={!backupCodesDownloaded}
               fullWidth
               className="!py-3.5 text-caption font-semibold cursor-pointer"
             >

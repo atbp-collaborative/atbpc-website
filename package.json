@@ -7,8 +7,19 @@
     "build": "next build",
     "start": "next start --port=3000",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:forms": "vitest run tests/forms",
+    "test:forms:browser": "playwright test",
+    "test:forms:browser:ui": "playwright test --ui",
+    "test:forms:all": "npm run test:forms && npm run test:forms:browser",
     "seed:storage": "node --experimental-strip-types --env-file=.env.local scripts/seed-storage-media.ts",
-    "audit:orphaned-media": "node --experimental-strip-types --env-file=.env.local scripts/audit-orphaned-media.ts"
+    "seed:storage:preview": "node --experimental-strip-types --env-file=.env.local scripts/seed-storage-media.ts --dry-run",
+    "audit:orphaned-media": "node --experimental-strip-types --env-file=.env.local scripts/audit-orphaned-media.ts",
+    "supabase:reset": "node --env-file=.env.local scripts/supabase-fresh-start.mjs reset",
+    "supabase:seed:roles": "node --env-file=.env.local scripts/supabase-fresh-start.mjs seed",
+    "supabase:reset:storage": "node --env-file=.env.local scripts/reset-website-storage.mjs",
+    "test:reset": "node --test tests/scripts/*.test.mjs"
   },
   "dependencies": {
     "@aivangogh/ph-address": "^2026.2.1",
@@ -21,6 +32,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "next": "^15.5.22",
+    "pdf-lib": "^1.17.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-email": "^6.9.2",
@@ -30,11 +42,13 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^22.14.0",
     "@types/react": "19.2.18",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.1.14",
-    "typescript": "~5.8.2"
+    "typescript": "~5.8.2",
+    "vitest": "^5.1.2"
   }
 }

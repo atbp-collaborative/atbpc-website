@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ProposalFormData, BUDGET_OPTIONS } from '@/lib/forms/proposal.schema';
+import { ProposalFormData, BUDGET_OPTIONS, isProposalAddressComplete } from '@/lib/forms/proposal.schema';
 import { TextField } from '@/components/forms/form-fields/TextField';
 import { SelectField } from '@/components/forms/form-fields/SelectField';
 import { DateField } from '@/components/forms/form-fields/DateField';
@@ -18,7 +18,7 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
   const [showAddressModal, setShowAddressModal] = useState(false);
 
   // Check if address has some values filled to show "Added" count
-  const hasAddress = formData.projectAddress?.regionCode ? 1 : 0;
+  const hasAddress = isProposalAddressComplete(formData.projectAddress) ? 1 : 0;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -43,6 +43,7 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('propertyAreaType', val)}
               isDarkMode={isDarkMode}
               dense={true}
+              required
             />
 
             <TextField
@@ -52,10 +53,11 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
               value={formData.propertyAreaSize || ''}
               onChange={(name, val) => updateField('propertyAreaSize', val)}
               isDarkMode={isDarkMode}
+              required
             />
 
             <MultiEntryButton 
-              fieldLabel="Project Address"
+              fieldLabel="Project Address *"
               label={hasAddress ? "Edit Project Address" : "Add Project Address"} 
               count={hasAddress} 
               onClick={() => setShowAddressModal(true)} 
@@ -71,7 +73,7 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
               name="constructionBudget"
               label={
                 <span>
-                  Budget <br />
+                  Budget *<br />
                   <span className="text-xs font-normal opacity-70">How much are you willing to spend on materials? (PHP)</span>
                 </span>
               }
@@ -81,6 +83,8 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
               onChange={(name, val) => updateField('constructionBudget', val)}
               isDarkMode={isDarkMode}
               dense={true}
+              required
+              hideRequiredIndicator
             />
           </div>
         </div>
@@ -90,10 +94,12 @@ export const Step3Property: React.FC<Props> = ({ formData, updateField, isDarkMo
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <DateField
               name="targetDate"
-              label="Target date of start of project"
+              label="Target date of start of project *"
               value={formData.targetDate || ''}
               onChange={(name, val) => updateField('targetDate', val)}
               isDarkMode={isDarkMode}
+              required
+              hideRequiredIndicator
             />
           </div>
         </div>

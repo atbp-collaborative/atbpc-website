@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  Loader2,
   Lock,
   Mail,
   ArrowRight,
@@ -20,13 +21,16 @@ import { useAdminAuth } from '@/hooks/admin/useAdminAuth';
 import { TwoFactorSetupModal } from '@/components/admin/TwoFactorSetupModal';
 import { TwoFactorChallengeModal } from '@/components/admin/TwoFactorChallengeModal';
 import { toast } from 'sonner';
+import { adminLoginDestination } from '@/lib/admin/login-destination';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const destination = adminLoginDestination(searchParams.get('next'));
   const { isDarkMode } = useTheme();
   const {
     loginWithCredentials,
+    refreshUser,
     isLoading,
     is2FASetupOpen,
     setIs2FASetupOpen,
@@ -34,11 +38,12 @@ export default function AdminLoginPage() {
     totpFactorId,
     complete2FAChallenge,
     cancel2FAChallenge,
-  } = useAdminAuth();
+  } = useAdminAuth(destination);
 
   const isGatePass = process.env.NEXT_PUBLIC_GATE_PASS === 'true';
 
   // Blank initial inputs on first load
+  const [settingUp, setSettingUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
@@ -60,7 +65,7 @@ export default function AdminLoginPage() {
   };
 
   const handleBypass = () => {
-    router.push('/admin/dashboard');
+    router.push(destination);
   };
 
   const inputClass = `w-full text-caption px-3.5 py-2.5 rounded-lg border outline-none transition-all ${
@@ -68,6 +73,8 @@ export default function AdminLoginPage() {
       ? 'border-bright-gray/20 bg-vintage-charcoal/50 text-white placeholder-bright-gray/40 focus:border-space-sparkle focus:ring-1 focus:ring-space-sparkle'
       : 'border-vintage-charcoal/20 bg-white text-vintage-charcoal placeholder-vintage-charcoal/40 focus:border-space-sparkle focus:ring-1 focus:ring-space-sparkle'
   }`;
+
+  if (settingUp) return <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-4"><Loader2 size={32} className="animate-spin text-space-sparkle" /><p className="text-caption">Setting things up...</p></div>;
 
   return (
     <>
@@ -192,18 +199,24 @@ export default function AdminLoginPage() {
       <TwoFactorChallengeModal
         isOpen={is2FAChallengeOpen}
         factorId={totpFactorId}
-        onSuccess={complete2FAChallenge}
+        onSuccess={() => { setSettingUp(true); void complete2FAChallenge(); }}
         onCancel={cancel2FAChallenge}
       />
 
       {/* Mandatory 2FA TOTP Enrollment Modal */}
       <TwoFactorSetupModal
         isOpen={is2FASetupOpen}
+        onCancel={() => {
+          setIs2FASetupOpen(false);
+          void cancel2FAChallenge();
+        }}
         canSkip={isGatePass}
         onSkip={() => setIs2FASetupOpen(false)}
-        onComplete={() => {
+        onComplete={async () => {
+          setSettingUp(true);
           setIs2FASetupOpen(false);
-          router.push('/admin/dashboard');
+          await refreshUser();
+          router.replace(destination);
         }}
       />
     </>

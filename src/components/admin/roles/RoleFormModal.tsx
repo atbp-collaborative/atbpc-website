@@ -5,6 +5,10 @@
 
 'use client';
 
+import { AdminSelect } from '@/components/admin/AdminSelect';
+
+import { useEscapeDismiss } from '@/hooks/admin/useEscapeDismiss';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Shield, Save, Trash2 } from 'lucide-react';
@@ -51,6 +55,8 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+  useEscapeDismiss(isOpen, onClose);
+
   useEffect(() => {
     if (role) {
       setFormData({
@@ -70,15 +76,10 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
   }, [role, isOpen]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     }
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);
@@ -213,7 +214,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                       <span className="text-micro text-red-500">{errors.category}</span>
                     )}
                   </label>
-                  <select
+                  <AdminSelect
                     value={formData.category || ''}
                     onChange={(e) =>
                       setFormData({ ...formData, category: e.target.value as RoleCategory })
@@ -226,7 +227,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                     <option value="designers">Designers</option>
                     <option value="managers">Managers</option>
                     <option value="builders">Builders</option>
-                  </select>
+                  </AdminSelect>
                 </div>
 
                 <div className="space-y-1">
@@ -236,7 +237,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                       <span className="text-micro text-red-500">{errors.trackId}</span>
                     )}
                   </label>
-                  <select
+                  <AdminSelect
                     value={formData.trackId || ''}
                     onChange={(e) => {
                       const tId = e.target.value;
@@ -257,7 +258,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                         {t.label}
                       </option>
                     ))}
-                  </select>
+                  </AdminSelect>
                 </div>
               </div>
 
@@ -267,7 +268,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                   <span>Role Visibility</span>
                   <span className="text-micro opacity-60">Control dashboard / public exposure</span>
                 </label>
-                <select
+                <AdminSelect
                   value={formData.role_visibility || 'public'}
                   onChange={(e) =>
                     setFormData({
@@ -281,7 +282,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
                   <option value="editor">Editor (Internal role visible to Editors, Admins & Superadmin)</option>
                   <option value="admin">Admin (Operational role visible to Admins & Superadmin)</option>
                   <option value="superadmin">Superadmin (Confidential strictly to Superadmin console)</option>
-                </select>
+                </AdminSelect>
               </div>
 
               {/* Description */}
